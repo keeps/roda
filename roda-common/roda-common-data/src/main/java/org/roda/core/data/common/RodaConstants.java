@@ -2236,6 +2236,7 @@ public final class RodaConstants {
 
   public static final String PERMISSION_METHOD_CREATE_ACCESS_KEY = "org.roda.wui.api.v2.controller.MembersController.createAccessKey";
   public static final String PERMISSION_METHOD_RETRIEVE_ACCESS_KEYS = "org.roda.wui.api.v2.controller.MembersController.getAccessKeysByUser";
+  public static final String PERMISSION_METHOD_MANAGE_OWN_ACCESS_KEYS = "org.roda.wui.api.v2.controller.MembersController.manageOwnAccessKeys";
 
   public static final String PERMISSION_METHOD_CREATE_DISPOSAL_RULE = "org.roda.wui.api.v2.controller.DisposalRuleController.createDisposalRule";
   public static final String PERMISSION_METHOD_UPDATE_DISPOSAL_RULE = "org.roda.wui.api.v2.controller.DisposalRuleController.updateDisposalRule";
