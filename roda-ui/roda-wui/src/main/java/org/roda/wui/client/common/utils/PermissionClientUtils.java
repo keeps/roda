@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import org.roda.core.data.common.RodaConstants;
 import org.roda.core.data.v2.ip.Permissions;
 import org.roda.core.data.v2.ip.Permissions.PermissionType;
 import org.roda.core.data.v2.user.User;
@@ -25,6 +26,16 @@ public class PermissionClientUtils {
 
   private PermissionClientUtils() {
     // do nothing
+  }
+
+  public static boolean isCurrentUser(String userId) {
+    Optional<User> authenticatedUser = UserLogin.getInstance().getCachedUser();
+    return userId != null && authenticatedUser.isPresent() && !authenticatedUser.get().isGuest()
+      && userId.equals(authenticatedUser.get().getId());
+  }
+
+  public static boolean canManageOwnAccessKeys(String userId) {
+    return isCurrentUser(userId) && hasPermissions(RodaConstants.PERMISSION_METHOD_MANAGE_OWN_ACCESS_KEYS);
   }
 
   public static boolean hasPermissions(String... methods) {

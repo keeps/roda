@@ -25,6 +25,10 @@ import io.jsonwebtoken.security.Keys;
  * @author Gabriel Barros <gbarros@keep.pt>
  */
 public class JwtUtils {
+  public static final String CLAIM_TYPE = "type";
+  public static final String CLAIM_ACCESS_KEY_ID = "access_key_id";
+  public static final String TYPE_ACCESS_KEY = "access_key";
+  public static final String TYPE_ACCESS_TOKEN = "access_token";
 
   private JwtUtils() {
     // empty constructor
@@ -32,6 +36,22 @@ public class JwtUtils {
 
   public static String generateToken(String subject, Date expirationDate) {
     return generateToken(subject, expirationDate, new HashMap<>());
+  }
+
+  public static String generateAccessKeyToken(String subject, Date expirationDate, String accessKeyId) {
+    return generateToken(subject, expirationDate, typedClaims(null, TYPE_ACCESS_KEY, accessKeyId));
+  }
+
+  public static String generateAccessToken(String subject, Date expirationDate, String accessKeyId,
+    Map<String, Object> claims) {
+    return generateToken(subject, expirationDate, typedClaims(claims, TYPE_ACCESS_TOKEN, accessKeyId));
+  }
+
+  private static Map<String, Object> typedClaims(Map<String, Object> claims, String type, String accessKeyId) {
+    Map<String, Object> typed = claims != null ? new HashMap<>(claims) : new HashMap<>();
+    typed.put(CLAIM_TYPE, type);
+    typed.put(CLAIM_ACCESS_KEY_ID, accessKeyId);
+    return typed;
   }
 
   public static String generateToken(String subject, Date expirationDate, Map<String, Object> claims) {
@@ -48,7 +68,7 @@ public class JwtUtils {
     return generateToken(subject, expiredDate, claims);
   }
 
-  private static Claims getClaimsFromToken(String token) throws AuthenticationDeniedException {
+  public static Claims getClaimsFromToken(String token) throws AuthenticationDeniedException {
     try {
       SecretKey secretKey = Keys.hmacShaKeyFor(RodaCoreFactory.getApiSecretKey().getBytes(StandardCharsets.UTF_8));
       return Jwts.parser().verifyWith(secretKey).build().parseSignedClaims(token).getPayload();
