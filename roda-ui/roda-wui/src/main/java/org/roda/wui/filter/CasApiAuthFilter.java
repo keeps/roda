@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
-import org.roda.core.common.JwtUtils;
 import org.roda.core.data.exceptions.AuthenticationDeniedException;
 import org.roda.core.data.exceptions.GenericException;
 import org.roda.core.data.exceptions.InactiveUserException;
@@ -91,7 +90,7 @@ public class CasApiAuthFilter implements Filter {
       try {
         doFilterWithToken(request, response, filterChain, token);
       } catch (NotFoundException | AuthenticationDeniedException e) {
-        LOGGER.error("Error authenticating token '{}': {}", token, e.getMessage(), e);
+        LOGGER.error("Error authenticating bearer token: {}", e.getMessage(), e);
         response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Error authenticating user");
       } catch (final GenericException e) {
         throw new ServletException(e.getMessage(), e);
@@ -150,10 +149,9 @@ public class CasApiAuthFilter implements Filter {
     final FilterChain filterChain, final String token)
     throws GenericException, IOException, ServletException, AuthenticationDeniedException, NotFoundException {
 
-    String username = JwtUtils.getSubjectFromToken(token);
+    User user = BearerTokenAuthenticator.authenticate(token);
     // check if user is internal
-    if (UserUtility.getLdapUtility().isInternal(username)) {
-      User user = UserUtility.getLdapUtility().getUser(username);
+    if (UserUtility.getLdapUtility().isInternal(user.getName())) {
       UserUtility.setUser(request, user);
     }
 

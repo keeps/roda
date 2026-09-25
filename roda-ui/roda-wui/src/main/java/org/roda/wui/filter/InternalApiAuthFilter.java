@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
-import org.roda.core.common.JwtUtils;
 import org.roda.core.data.common.RodaConstants;
 import org.roda.core.data.exceptions.AuthenticationDeniedException;
 import org.roda.core.data.exceptions.GenericException;
@@ -102,13 +101,11 @@ public class InternalApiAuthFilter implements Filter {
    */
   private User getBearerAuthUser(final HttpServletRequest request)
     throws AuthenticationDeniedException, GenericException {
-    User user = null;
     String token = new BearerAuthRequestWrapper(request).getBearerToken();
     if (token != null) {
-      String username = JwtUtils.getSubjectFromToken(token);
-      user = UserUtility.getLdapUtility().getUser(username);
+      return BearerTokenAuthenticator.authenticate(token);
     }
-    return user;
+    return null;
   }
 
   /**
