@@ -1,5 +1,14 @@
 # Changelog
 
+## v6.4.6 (30/11/2026)
+#### Security
+- Embedded Tomcat updated to 11.0.29, fixing CVE-2026-116600, CVE-2026-116830, CVE-2026-118028, CVE-2026-121649, CVE-2026-95517, CVE-2026-118436, CVE-2026-106012, CVE-2026-116561, CVE-2026-117517 and CVE-2026-118233.
+
+---
+
+To try out this version, check the [install instructions](https://github.com/keeps/roda/blob/master/deploys/standalone/README.md).
+---
+
 ## v6.4.5 (23/11/2026)
 #### New features
 - Find removed AIPs by UUID: repository-level preservation events (for example, AIP deletion) now index the identifier of their source object, so searching for a removed AIP's UUID returns its events. Events created before this version are only found after re-indexing preservation events. #3803
@@ -475,15 +484,6 @@ To try out this version, check the [install instructions](https://github.com/kee
 
 #### Security:
 - Several dependency major upgrades to fix security vulnerabilities
-
----
-
-To try out this version, check the [install instructions](https://github.com/keeps/roda/blob/master/deploys/standalone/README.md).
----
-
-## v5.7.6 (27/06/2025)
-#### Bug fixes
-- Updated dependency of jaxb for glassfish (#3411)
 
 ---
 
