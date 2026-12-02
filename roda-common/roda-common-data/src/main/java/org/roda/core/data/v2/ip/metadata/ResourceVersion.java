@@ -9,10 +9,15 @@ package org.roda.core.data.v2.ip.metadata;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.Map;
 
 public class ResourceVersion implements Serializable {
+
+  /** Most recent first. Long.compare avoids the int overflow of (int) (a - b) when dates differ by > ~24.8 days. */
+  public static final Comparator<ResourceVersion> NEWEST_FIRST = (v1, v2) -> Long
+    .compare(v2.getCreatedDate().getTime(), v1.getCreatedDate().getTime());
 
   @Serial
   private static final long serialVersionUID = 2525596853384201705L;

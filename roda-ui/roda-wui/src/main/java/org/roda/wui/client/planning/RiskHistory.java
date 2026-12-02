@@ -134,7 +134,7 @@ public class RiskHistory extends Composite {
   private void init() {
     // sort
     List<ResourceVersion> versionList = new ArrayList<>(riskVersions.getVersions());
-    versionList.sort((v1, v2) -> (int) (v2.getCreatedDate().getTime() - v1.getCreatedDate().getTime()));
+    versionList.sort(ResourceVersion.NEWEST_FIRST);
 
     // create list layout
     for (ResourceVersion version : versionList) {
