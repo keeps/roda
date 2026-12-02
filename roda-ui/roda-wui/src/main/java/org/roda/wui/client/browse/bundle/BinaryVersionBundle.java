@@ -7,12 +7,17 @@
  */
 package org.roda.wui.client.browse.bundle;
 
+import java.util.Comparator;
 import java.util.Date;
 import java.util.Map;
 
 public class BinaryVersionBundle implements Bundle {
 
   private static final long serialVersionUID = 7901536603462531124L;
+
+  /** Most recent first. Long.compare avoids the int overflow of (int) (a - b) when dates differ by > ~24.8 days. */
+  public static final Comparator<BinaryVersionBundle> NEWEST_FIRST = (v1, v2) -> Long
+    .compare(v2.getCreatedDate().getTime(), v1.getCreatedDate().getTime());
 
   private String id;
   private Date createdDate;

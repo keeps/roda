@@ -11,8 +11,6 @@
 package org.roda.wui.client.browse;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 
@@ -222,13 +220,7 @@ public class DescriptiveMetadataHistory extends Composite {
   private void init() {
     // sort
     List<BinaryVersionBundle> versionList = new ArrayList<>(bundle.getVersions());
-    Collections.sort(versionList, new Comparator<BinaryVersionBundle>() {
-
-      @Override
-      public int compare(BinaryVersionBundle v1, BinaryVersionBundle v2) {
-        return (int) (v2.getCreatedDate().getTime() - v1.getCreatedDate().getTime());
-      }
-    });
+    versionList.sort(BinaryVersionBundle.NEWEST_FIRST);
 
     // create list layout
     for (BinaryVersionBundle version : versionList) {
