@@ -1206,7 +1206,24 @@ public class SolrUtils {
 
   private static String buildEDismaxSubquery(EDismaxSimpleQueryFilterParameter parameter) {
     return "{!edismax qf='" + escapeSolrLocalParamValue(String.join(" ", getEDismaxQueryFields(parameter))) + "' q.op="
-      + DEFAULT_QUERY_PARSER_OPERATOR + " v='" + escapeSolrLocalParamValue(parameter.getValue()) + "'}";
+      + DEFAULT_QUERY_PARSER_OPERATOR + " v='" + escapeSolrLocalParamValue(toBasicSearchText(parameter.getValue()))
+      + "'}";
+  }
+
+  /**
+   * Escapes the basic search text the same way {@link #appendBasicSearch} does,
+   * so EDISMAX reads it as plain text, except for <code>^</code>, kept to allow
+   * boosting terms.
+   */
+  private static String toBasicSearchText(String value) {
+    if (value.matches("^\".+\"$")) {
+      return "\"" + value.substring(1, value.length() - 1).replaceAll("(\")", "\\\\$1") + "\"";
+    }
+    List<String> words = new ArrayList<>();
+    for (String word : value.trim().split("\\s+")) {
+      words.add(word.matches("(AND|OR|NOT)") ? "\"" + word + "\"" : escapeSolrSpecialChars(word).replace("\\^", "^"));
+    }
+    return String.join(" ", words);
   }
 
   /**
