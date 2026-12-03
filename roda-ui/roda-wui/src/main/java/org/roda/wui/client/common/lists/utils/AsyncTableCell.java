@@ -63,9 +63,11 @@ import org.roda.wui.common.client.widgets.wcag.AccessibleFocusPanel;
 import org.roda.wui.common.client.widgets.wcag.AccessibleSimplePager;
 import org.roda.wui.common.client.widgets.wcag.AcessibleCheckboxCell;
 
+import com.google.gwt.cell.client.Cell;
 import com.google.gwt.cell.client.FieldUpdater;
 import com.google.gwt.core.client.Scheduler;
 import com.google.gwt.core.shared.GWT;
+import com.google.gwt.dom.client.Element;
 import com.google.gwt.dom.client.NativeEvent;
 import com.google.gwt.dom.client.Style.Unit;
 import com.google.gwt.event.dom.client.ClickHandler;
@@ -101,6 +103,7 @@ import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.InlineHTML;
 import com.google.gwt.user.client.ui.InlineLabel;
 import com.google.gwt.user.client.ui.Label;
+import com.google.gwt.user.client.ui.PopupPanel;
 import com.google.gwt.user.client.ui.RadioButton;
 import com.google.gwt.user.client.ui.SimplePanel;
 import com.google.gwt.view.client.CellPreviewEvent;
@@ -143,7 +146,7 @@ public abstract class AsyncTableCell<T extends IsIndexed> extends FlowPanel
   private Facets facets;
   private boolean selectable;
   private List<String> fieldsToReturn;
-  private List<String> highlightedFields;
+  private final Map<Column<T, ?>, List<String>> columnHighlightFields = new HashMap<>();
   private Collapse collapse;
 
   private HandlerRegistration facetsValueChangedHandlerRegistration;
@@ -192,8 +195,6 @@ public abstract class AsyncTableCell<T extends IsIndexed> extends FlowPanel
     this.redirectOnSingleResult = options.getRedirectOnSingleResult();
 
     this.fieldsToReturn = options.getFieldsToReturn();
-
-    this.highlightedFields = options.getHighlightFields();
 
     this.setVisible(!options.isStartHidden());
 
@@ -614,6 +615,17 @@ public abstract class AsyncTableCell<T extends IsIndexed> extends FlowPanel
     }
 
     configureDisplay(display);
+
+    if (!columnHighlightFields.isEmpty()) {
+      configureCellHighlightPopups(display);
+    }
+  }
+
+  /**
+   * @return whether basic search uses EDISMAX with highlighting.
+   */
+  protected static boolean isHighlightingEnabled() {
+    return ConfigurationManager.getBoolean(false, RodaConstants.UI_BASIC_SEARCH_EDISMAX_ENABLED);
   }
 
   public Class<T> getClassToReturn() {
@@ -639,6 +651,7 @@ public abstract class AsyncTableCell<T extends IsIndexed> extends FlowPanel
   private CompletableFuture<IndexResult<T>> getData(Sublist sublist, Sorter sorter, List<String> fieldsToReturn) {
     String reason = "Get " + beautifyClassToReturn(getClassToReturn()) + " data";
     Services services = new Services(reason, "get");
+    List<String> highlightedFields = getHighlightedFields();
     FindRequest findRequest = FindRequest.getBuilder(getFilter(), getJustActive()).withSublist(sublist)
       .withFacets(getFacets()).withExportFacets(false).withSorter(sorter).withFieldsToReturn(fieldsToReturn)
       .withCollapse(getCollapse()).withHighlighting(!highlightedFields.isEmpty())
@@ -1042,9 +1055,198 @@ public abstract class AsyncTableCell<T extends IsIndexed> extends FlowPanel
     addColumn(column, SafeHtmlUtils.fromString(headerText), nowrap, alignRight, fixedSize);
   }
 
+  private static HTML createHighlightPopupWidget(List<String> snippets, String cellValue) {
+    SafeHtmlBuilder builder = new SafeHtmlBuilder();
+    for (String snippet : snippets) {
+      builder.appendHtmlConstant("<p>").append(SafeHtmlUtils.fromTrustedString(snippet)).appendHtmlConstant("</p>");
+    }
+    if (StringUtils.isNotBlank(cellValue)) {
+      builder.appendHtmlConstant("<p><em>").appendEscaped(cellValue).appendHtmlConstant("</em></p>");
+    }
+    return new HTML(builder.toSafeHtml());
+  }
+
   protected void addColumn(Column<T, ?> column, String headerText, boolean nowrap, boolean alignRight, double fixedSize,
     Unit unit) {
     addColumn(column, SafeHtmlUtils.fromString(headerText), nowrap, alignRight, fixedSize, unit);
+  }
+
+  /**
+   * Makes a column show search highlights for the given index fields: the cell
+   * gets the <code>highlighted-cell</code> style when any of the fields matched,
+   * and hovering it shows the highlighted excerpts. The fields must be stored in
+   * the index.
+   *
+   * <p>
+   * Returns a per-table wrapper of the column that delegates everything to the
+   * original column, except for the cell style names. Use the returned column
+   * everywhere the column is referenced (addColumn, sorting, widths). When
+   * highlighting is disabled or no fields are given, the original column is
+   * returned unchanged.
+   * </p>
+   *
+   * @param column
+   *          the column to highlight, which may be shared between tables.
+   * @param highlightFields
+   *          the index fields whose highlights belong to this column.
+   * @return the column to use in this table.
+   */
+  protected <C> Column<T, C> withHighlighting(final Column<T, C> column, List<String> highlightFields) {
+    if (!isHighlightingEnabled() || highlightFields == null || highlightFields.isEmpty()) {
+      return column;
+    }
+
+    final List<String> fields = new ArrayList<>(highlightFields);
+    Column<T, C> wrapper = new Column<T, C>(column.getCell()) {
+      @Override
+      public C getValue(T object) {
+        return column.getValue(object);
+      }
+
+      @Override
+      public void render(Cell.Context context, T object, SafeHtmlBuilder sb) {
+        column.render(context, object, sb);
+      }
+
+      @Override
+      public void onBrowserEvent(Cell.Context context, Element elem, T object, NativeEvent event) {
+        column.onBrowserEvent(context, elem, object, event);
+      }
+
+      @Override
+      public String getCellStyleNames(Cell.Context context, T row) {
+        List<String> styleNames = new ArrayList<>();
+        // styles set on this wrapper (e.g. by addColumn) and on the original column
+        String ownStyleNames = super.getCellStyleNames(context, row);
+        if (StringUtils.isNotBlank(ownStyleNames)) {
+          styleNames.add(ownStyleNames);
+        }
+        String originalStyleNames = column.getCellStyleNames(context, row);
+        if (StringUtils.isNotBlank(originalStyleNames)) {
+          styleNames.add(originalStyleNames);
+        }
+        if (!getCellHighlights(row, fields).isEmpty()) {
+          styleNames.add("highlighted-cell");
+        }
+        return String.join(" ", styleNames);
+      }
+    };
+
+    wrapper.setFieldUpdater(column.getFieldUpdater());
+    wrapper.setHorizontalAlignment(column.getHorizontalAlignment());
+    wrapper.setVerticalAlignment(column.getVerticalAlignment());
+    wrapper.setDefaultSortAscending(column.isDefaultSortAscending());
+    wrapper.setSortable(column.isSortable());
+    wrapper.setDataStoreName(column.getDataStoreName());
+
+    columnHighlightFields.put(wrapper, fields);
+    return wrapper;
+  }
+
+  /**
+   * @return the index fields to request highlights for, from all columns
+   *         registered with {@link #withHighlighting(Column, List)} that were
+   *         actually added to the table (lists may create columns they only show
+   *         in some modes).
+   */
+  private List<String> getHighlightedFields() {
+    List<String> fields = new ArrayList<>();
+    for (Map.Entry<Column<T, ?>, List<String>> entry : columnHighlightFields.entrySet()) {
+      if (display.getColumnIndex(entry.getKey()) < 0) {
+        continue;
+      }
+      for (String field : entry.getValue()) {
+        if (!fields.contains(field)) {
+          fields.add(field);
+        }
+      }
+    }
+    return fields;
+  }
+
+  private List<String> getCellHighlights(T row, List<String> fields) {
+    List<String> highlights = new ArrayList<>();
+    if (row == null || result == null || result.getHighlightingInfo() == null) {
+      return highlights;
+    }
+    Map<String, List<String>> rowHighlights = result.getHighlightingInfo().get(row.getUUID());
+    if (rowHighlights != null) {
+      for (String field : fields) {
+        List<String> fieldHighlights = rowHighlights.get(field);
+        if (fieldHighlights != null) {
+          highlights.addAll(fieldHighlights);
+        }
+      }
+    }
+    return highlights;
+  }
+
+  private void configureCellHighlightPopups(final CellTable<T> display) {
+    final PopupPanel popupPanel = new PopupPanel(true);
+    popupPanel.setStyleName("cell-highlight-popup");
+    display.addCellPreviewHandler(new CellPreviewEvent.Handler<T>() {
+      private final Timer hideTimer = new Timer() {
+        @Override
+        public void run() {
+          currentMouseOverRow = null;
+          previousMouseOverColumnIndex = -1;
+          popupPanel.removeStyleName("cell-highlight-popup-visible");
+          popupPanel.addStyleName("cell-highlight-popup-hidden");
+          popupPanel.hide();
+        }
+      };
+      private T currentMouseOverRow;
+      private int previousMouseOverColumnIndex = -1;
+
+      @Override
+      public void onCellPreview(CellPreviewEvent<T> event) {
+        T row = event.getValue();
+        int mouseOverColumnIndex = event.getContext().getColumn();
+        if (mouseOverColumnIndex < 0 || mouseOverColumnIndex >= display.getColumnCount()) {
+          return;
+        }
+
+        List<String> fields = columnHighlightFields.get(display.getColumn(mouseOverColumnIndex));
+        if (fields == null) {
+          return;
+        }
+
+        String eventType = event.getNativeEvent().getType();
+        if ("mouseover".equals(eventType)) {
+          if (row != currentMouseOverRow || mouseOverColumnIndex != previousMouseOverColumnIndex) {
+            List<String> snippets = getCellHighlights(row, fields);
+            if (!snippets.isEmpty()) {
+              currentMouseOverRow = row;
+              previousMouseOverColumnIndex = mouseOverColumnIndex;
+              hideTimer.cancel();
+              List<String> cellValues = new ArrayList<>();
+              // some indexed objects (e.g. users and groups) don't keep a fields map
+              Map<String, Object> rowFields = row.getFields();
+              if (rowFields != null) {
+                for (String field : fields) {
+                  Object value = rowFields.get(field);
+                  if (value != null) {
+                    cellValues.add(value.toString());
+                  }
+                }
+              }
+              popupPanel.setWidget(createHighlightPopupWidget(snippets, String.join("; ", cellValues)));
+              final Element el = Element.as(event.getNativeEvent().getEventTarget());
+              popupPanel.setPopupPositionAndShow((offsetWidth, offsetHeight) -> {
+                popupPanel.removeStyleName("cell-highlight-popup-hidden");
+                popupPanel.addStyleName("cell-highlight-popup-visible");
+                popupPanel.setPopupPosition(el.getAbsoluteLeft() - 15, el.getAbsoluteTop() - offsetHeight - 5);
+              });
+            }
+          } else {
+            hideTimer.cancel();
+          }
+        } else if ("mouseout".equals(eventType) && row == currentMouseOverRow
+          && mouseOverColumnIndex == previousMouseOverColumnIndex) {
+          hideTimer.schedule(200);
+        }
+      }
+    });
   }
 
   public IndexResult<T> getResult() {

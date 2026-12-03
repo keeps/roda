@@ -43,7 +43,7 @@ public class NotificationList extends AsyncTableCell<Notification> {
   private TextColumn<Notification> fromUser;
   private TextColumn<Notification> recipientUsers;
   private Column<Notification, Date> sentOn;
-  private TextColumn<Notification> subject;
+  private Column<Notification, String> subject;
   private Column<Notification, SafeHtml> acknowledged;
   private Column<Notification, SafeHtml> state;
 
@@ -119,6 +119,7 @@ public class NotificationList extends AsyncTableCell<Notification> {
 
     fromUser.setSortable(true);
     sentOn.setSortable(true);
+    subject = withHighlighting(subject, Arrays.asList(RodaConstants.NOTIFICATION_SUBJECT));
     subject.setSortable(true);
     acknowledged.setSortable(true);
     state.setSortable(true);

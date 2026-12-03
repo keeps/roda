@@ -464,6 +464,7 @@ public class ConfigurationManager {
         col.setRenderingHint(
           getEnum(RenderingHint.class, null, kh.key(RodaConstants.UI_LISTS_COLUMNS_RENDERINGHINT_PROPERTY)));
         col.setHighlightField(getBoolean(false, kh.key(RodaConstants.UI_LISTS_COLUMNS_HIGHLIGHTFIELD_PROPERTY)));
+        col.setHighlightFields(getStringList(kh.key(RodaConstants.UI_LISTS_COLUMNS_HIGHLIGHTFIELDS_PROPERTY)));
 
         ret.add(col);
       }

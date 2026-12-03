@@ -52,12 +52,12 @@ public class FindRequest extends CountRequest {
   /** The index fields to return and use to construct the indexed object. */
   @JsonProperty("fieldsToReturn")
   private List<String> fieldsToReturn;
+  /** Whether to request search highlighting for the results. */
   @JsonProperty("highlighting")
-  /** Use highlighting */
-  public boolean highlighting;
+  private boolean highlighting;
+  /** The index fields to request search highlighting for. */
   @JsonProperty("highlightedFields")
-  /** highlighted fields */
-  public List<String> highlightedFields;
+  private List<String> highlightedFields;
   /** The filter querying options for collapsing results */
   @JsonProperty("collapse")
   private Collapse collapse;
@@ -149,7 +149,7 @@ public class FindRequest extends CountRequest {
     this.fieldsToReturn = fieldsToReturn;
   }
 
-  public boolean getHighlighting() {
+  public boolean isHighlighting() {
     return highlighting;
   }
 
@@ -215,8 +215,8 @@ public class FindRequest extends CountRequest {
     private boolean exportFacets;
     private String filename = null;
     private List<String> fieldsToReturn;
-    public boolean highlighting;
-    public List<String> highlightedFields;
+    private boolean highlighting;
+    private List<String> highlightedFields;
     private Collapse collapse;
     private boolean children;
     private List<String> childrenFieldsToReturn;

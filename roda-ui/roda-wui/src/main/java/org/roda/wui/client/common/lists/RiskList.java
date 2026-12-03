@@ -42,7 +42,7 @@ import config.i18n.client.ClientMessages;
 public class RiskList extends AsyncTableCell<IndexedRisk> {
   private static final ClientMessages messages = GWT.create(ClientMessages.class);
 
-  private TextColumn<IndexedRisk> nameColumn;
+  private Column<IndexedRisk, String> nameColumn;
   private Column<IndexedRisk, Date> identifiedOnColumn;
   private TextColumn<IndexedRisk> ownerColumn;
   private Column<IndexedRisk, SafeHtml> severityColumn;
@@ -111,6 +111,7 @@ public class RiskList extends AsyncTableCell<IndexedRisk> {
       }
     };
 
+    nameColumn = withHighlighting(nameColumn, Arrays.asList(RodaConstants.RISK_NAME));
     nameColumn.setSortable(true);
     identifiedOnColumn.setSortable(true);
     ownerColumn.setSortable(true);

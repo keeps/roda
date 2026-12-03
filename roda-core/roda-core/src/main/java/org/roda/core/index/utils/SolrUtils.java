@@ -390,21 +390,17 @@ public class SolrUtils {
       query.addFilterQuery(parseCollapse(findRequest.getCollapse()));
     }
 
-    if (findRequest.highlighting) {
+    if (findRequest.isHighlighting() && containsEDismaxParameter(findRequest.getFilter())) {
       query.setParam("hl", true);
 
       query.setParam("hl.fl",
-        (findRequest.highlightedFields != null) ? String.join(" ", findRequest.highlightedFields) : "");
+        (findRequest.getHighlightedFields() != null) ? String.join(" ", findRequest.getHighlightedFields()) : "");
 
-      String hlQ = buildHighlightQuery(findRequest.getFilter(), findRequest.highlightedFields);
+      String hlQ = buildHighlightQuery(findRequest.getFilter(), findRequest.getHighlightedFields());
       if (StringUtils.isNotBlank(hlQ)) {
         query.setParam("hl.q", hlQ);
         query.setParam("hl.highlightMultiTerm", "true");
-        if (containsEDismaxParameter(findRequest.getFilter())) {
-          query.setParam("hl.requireFieldMatch", "false");
-        } else {
-          query.setParam("hl.requireFieldMatch", "true");
-        }
+        query.setParam("hl.requireFieldMatch", "false");
       }
 
       query.setParam("hl.tag.pre",

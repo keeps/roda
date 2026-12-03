@@ -188,6 +188,7 @@ public final class RodaConstants {
   public static final String UI_LISTS_COLUMNS_DEFAULTSORTLIST_COLUMNNAME = "defaultSortList.columnName";
   public static final String UI_LISTS_COLUMNS_DEFAULTSORTLIST_ASCENDING = "defaultSortList.ascending";
   public static final String UI_LISTS_COLUMNS_HIGHLIGHTFIELD_PROPERTY = "highlightField";
+  public static final String UI_LISTS_COLUMNS_HIGHLIGHTFIELDS_PROPERTY = "highlightFields";
 
   public static final String UI_LISTS_PAGE_SIZE_INITIAL = "pageSize.initial";
   public static final String UI_LISTS_PAGE_SIZE_INCREMENT = "pageSize.increment";
