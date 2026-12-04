@@ -306,6 +306,20 @@ public class ConfigurableAsyncTableCell<T extends IsIndexed> extends AsyncTableC
     return fieldsToReturn;
   }
 
+  private static List<String> calculateHighlightFields(ColumnOptions columnOptions) {
+    List<String> highlightFields = new ArrayList<>();
+    if (columnOptions.isHighlightField()) {
+      if (!columnOptions.getHighlightFields().isEmpty()) {
+        highlightFields.addAll(columnOptions.getHighlightFields());
+      } else if (columnOptions.getName().startsWith("default_")) {
+        highlightFields.addAll(DEFAULT_COLUMNS_FIELDS.get(columnOptions.getName()));
+      } else {
+        highlightFields.add(columnOptions.getField());
+      }
+    }
+    return highlightFields;
+  }
+
   @Override
   protected void adjustOptions(AsyncTableCellOptions<T> options) {
     options.withFieldsToReturn(calculateFieldsToReturn(options));
@@ -334,11 +348,11 @@ public class ConfigurableAsyncTableCell<T extends IsIndexed> extends AsyncTableC
         sortBy = Collections.emptyList();
       } else if (name.startsWith("default_")) {
         // is a default column
-        column = (Column<T, ?>) DEFAULT_COLUMNS.get(name);
+        column = withHighlighting((Column<T, ?>) DEFAULT_COLUMNS.get(name), calculateHighlightFields(c));
         htmlHeader = header.equals(name) ? messages.defaultColumnHeader(name) : SafeHtmlUtils.fromString(header);
         sortBy = c.getSortBy().equals(Collections.singletonList(name)) ? DEFAULT_COLUMNS_FIELDS.get(name) : sortBy;
       } else {
-        column = new TextColumn<T>() {
+        column = withHighlighting(new TextColumn<T>() {
           @Override
           public String getValue(T object) {
             String ret = null;
@@ -381,7 +395,7 @@ public class ConfigurableAsyncTableCell<T extends IsIndexed> extends AsyncTableC
                 return value.toString();
             }
           }
-        };
+        }, calculateHighlightFields(c));
 
         htmlHeader = SafeHtmlUtils.fromString(header);
       }

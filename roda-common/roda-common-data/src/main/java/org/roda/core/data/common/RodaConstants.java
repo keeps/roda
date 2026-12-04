@@ -187,6 +187,8 @@ public final class RodaConstants {
   public static final String UI_LISTS_COLUMNS_RENDERINGHINT_PROPERTY = "renderingHint";
   public static final String UI_LISTS_COLUMNS_DEFAULTSORTLIST_COLUMNNAME = "defaultSortList.columnName";
   public static final String UI_LISTS_COLUMNS_DEFAULTSORTLIST_ASCENDING = "defaultSortList.ascending";
+  public static final String UI_LISTS_COLUMNS_HIGHLIGHTFIELD_PROPERTY = "highlightField";
+  public static final String UI_LISTS_COLUMNS_HIGHLIGHTFIELDS_PROPERTY = "highlightFields";
 
   public static final String UI_LISTS_PAGE_SIZE_INITIAL = "pageSize.initial";
   public static final String UI_LISTS_PAGE_SIZE_INCREMENT = "pageSize.increment";
@@ -206,6 +208,12 @@ public final class RodaConstants {
   public static final String UI_SERVICE_MONITORING_DEFAULT_URL = "https://www.roda-enterprise.com";
   public static final String UI_SERVICE_CAS_DEFAULT_URL = "https://www.roda-enterprise.com";
   public static final String UI_SERVICE_MARKETPLACE_DEFAULT_URL = "https://marketplace.roda-community.org";
+
+  public static final String UI_SEARCH_HIGHLIGHT_TAG_PRE = "ui.highlight.tag.pre";
+  public static final String UI_SEARCH_HIGHLIGHT_TAG_POST = "ui.highlight.tag.post";
+  public static final String UI_SEARCH_HIGHLIGHT_FRAGSIZE = "ui.highlight.fragsize";
+  public static final String UI_SEARCH_HIGHLIGHT_MAXANALYZEDCHARS = "ui.highlight.maxAnalyzedChars";
+
   /*
    * RODA objects
    */
@@ -1986,6 +1994,10 @@ public final class RodaConstants {
   public static final String SEARCH_ACTION_LOGS = "action_logs";
   public static final String SEARCH_NOTIFICATIONS = "notifications";
   public static final String SEARCH_TRANSFERRED_RESOURCES = "transferred_resources";
+
+  public static final String UI_BASIC_SEARCH_EDISMAX_ENABLED = "ui.basicSearch.edismax.enabled";
+  public static final String SEARCH_BASICSEARCH_FIELD_PREFIX = "ui.basicSearch.fields";
+  public static final String SEARCH_BASICSEARCH_FIELD_QUERYFIELD_SUFFIX = "queryFields";
 
   public static final String SEARCH_FIELD_PREFIX = "ui.search.fields";
   public static final String SEARCH_ACTIVE_FIELD_PREFIX = "ui.search.active";

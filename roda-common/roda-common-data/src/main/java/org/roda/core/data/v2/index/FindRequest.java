@@ -11,14 +11,15 @@ import java.io.Serial;
 import java.util.Collections;
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
 import org.roda.core.data.v2.index.collapse.Collapse;
 import org.roda.core.data.v2.index.facet.Facets;
 import org.roda.core.data.v2.index.filter.Filter;
 import org.roda.core.data.v2.index.sort.Sorter;
 import org.roda.core.data.v2.index.sublist.Sublist;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+
 import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.annotation.JsonPOJOBuilder;
 
@@ -51,6 +52,12 @@ public class FindRequest extends CountRequest {
   /** The index fields to return and use to construct the indexed object. */
   @JsonProperty("fieldsToReturn")
   private List<String> fieldsToReturn;
+  /** Whether to request search highlighting for the results. */
+  @JsonProperty("highlighting")
+  private boolean highlighting;
+  /** The index fields to request search highlighting for. */
+  @JsonProperty("highlightedFields")
+  private List<String> highlightedFields;
   /** The filter querying options for collapsing results */
   @JsonProperty("collapse")
   private Collapse collapse;
@@ -80,6 +87,8 @@ public class FindRequest extends CountRequest {
     this.exportFacets = builder.exportFacets;
     this.filename = builder.filename;
     this.fieldsToReturn = builder.fieldsToReturn;
+    this.highlighting = builder.highlighting;
+    this.highlightedFields = builder.highlightedFields;
     this.collapse = builder.collapse;
     this.children = builder.children;
     this.childrenFieldsToReturn = builder.childrenFieldsToReturn;
@@ -140,6 +149,22 @@ public class FindRequest extends CountRequest {
     this.fieldsToReturn = fieldsToReturn;
   }
 
+  public boolean isHighlighting() {
+    return highlighting;
+  }
+
+  public void setHighlighting(boolean highlighting) {
+    this.highlighting = highlighting;
+  }
+
+  public List<String> getHighlightedFields() {
+    return highlightedFields;
+  }
+
+  public void setHighlightedFields(List<String> highlightedFields) {
+    this.highlightedFields = highlightedFields;
+  }
+
   public Collapse getCollapse() {
     return collapse;
   }
@@ -190,6 +215,8 @@ public class FindRequest extends CountRequest {
     private boolean exportFacets;
     private String filename = null;
     private List<String> fieldsToReturn;
+    private boolean highlighting;
+    private List<String> highlightedFields;
     private Collapse collapse;
     private boolean children;
     private List<String> childrenFieldsToReturn;
@@ -207,6 +234,8 @@ public class FindRequest extends CountRequest {
       this.facets = Facets.NONE;
       this.exportFacets = false;
       this.fieldsToReturn = Collections.emptyList();
+      this.highlighting = false;
+      this.highlightedFields = Collections.emptyList();
       this.collapse = null;
       this.children = false;
     }
@@ -242,6 +271,16 @@ public class FindRequest extends CountRequest {
 
     public FindRequestBuilder withFieldsToReturn(List<String> fieldsToReturn) {
       this.fieldsToReturn = fieldsToReturn;
+      return this;
+    }
+
+    public FindRequestBuilder withHighlighting(boolean highlighting) {
+      this.highlighting = highlighting;
+      return this;
+    }
+
+    public FindRequestBuilder withHighlightedFields(List<String> highlightedFields) {
+      this.highlightedFields = highlightedFields;
       return this;
     }
 

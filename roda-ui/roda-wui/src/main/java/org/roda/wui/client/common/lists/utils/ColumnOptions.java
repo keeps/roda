@@ -7,6 +7,7 @@
  */
 package org.roda.wui.client.common.lists.utils;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.google.gwt.dom.client.Style.Unit;
@@ -23,6 +24,8 @@ public class ColumnOptions {
   private boolean sortable;
   private List<String> sortBy;
   private RenderingHint renderingHint;
+  private boolean highlightField;
+  private List<String> highlightFields = new ArrayList<>();
 
   public enum RenderingHint {
     FILE_SIZE,
@@ -178,6 +181,35 @@ public class ColumnOptions {
    */
   public void setRenderingHint(RenderingHint renderingHint) {
     this.renderingHint = renderingHint;
+  }
+
+  public boolean isHighlightField() {
+    return highlightField;
+  }
+
+  /**
+   * @param highlightField
+   *          Whether to highlight this column
+   */
+  public void setHighlightField(boolean highlightField) {
+    this.highlightField = highlightField;
+  }
+
+  /**
+   * @return the index fields whose search highlights belong to this column;
+   *         never <code>null</code>, empty means the column's default fields.
+   */
+  public List<String> getHighlightFields() {
+    return highlightFields;
+  }
+
+  /**
+   * @param highlightFields
+   *          the index fields whose search highlights belong to this column;
+   *          <code>null</code> or empty means the column's default fields.
+   */
+  public void setHighlightFields(List<String> highlightFields) {
+    this.highlightFields = highlightFields != null ? new ArrayList<>(highlightFields) : new ArrayList<>();
   }
 
 }
