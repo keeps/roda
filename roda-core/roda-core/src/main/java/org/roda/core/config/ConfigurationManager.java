@@ -135,8 +135,8 @@ public class ConfigurationManager {
         return sharedProperties;
       }
     });
-  private final List<String> CONFIGURATIONS = new ArrayList<>(Arrays.asList("roda-core.properties", "roda-roles.properties",
-    "roda-permissions.properties", "roda-instance.properties"));
+  private final List<String> CONFIGURATIONS = new ArrayList<>(Arrays.asList("roda-core.properties",
+    "roda-roles.properties", "roda-permissions.properties", "roda-instance.properties"));
 
   private ConfigurationManager() {
     // do nothing
@@ -319,6 +319,8 @@ public class ConfigurationManager {
     assembleGlobalConfiguration();
 
     legacyStorageImplementationEnabled = getProperty(RodaConstants.CORE_STORAGE_LEGACY_IMPLEMENTATION_ENABLED, false);
+    stagingStoragePath = Paths.get(
+      FilenameUtils.normalize(getProperty(RodaConstants.CORE_STAGING_STORAGE_PATH, stagingStoragePath.toString())));
     instantiated = true;
   }
 
@@ -336,7 +338,8 @@ public class ConfigurationManager {
 
     // CRITICAL FIX: Rebuild the configuration immediately!
     // This loops through 'configurationFiles' and correctly calls
-    // getInternalConfiguration() to load bundled classpath properties (like roda-wui.properties)
+    // getInternalConfiguration() to load bundled classpath properties (like
+    // roda-wui.properties)
     assembleGlobalConfiguration();
 
     // Invalidate the cache since we just injected new properties into the system
@@ -557,8 +560,7 @@ public class ConfigurationManager {
 
     if (inputStream == null) {
       Path relativizedPath = getConfigPath().getParent().relativize(baseConfigPath);
-      inputStream = ConfigurationManager.class
-        .getResourceAsStream("/" + relativizedPath + "/" + configurationFile);
+      inputStream = ConfigurationManager.class.getResourceAsStream("/" + relativizedPath + "/" + configurationFile);
       LOGGER.trace("Loading configuration from classpath {}", configurationFile);
     }
 
