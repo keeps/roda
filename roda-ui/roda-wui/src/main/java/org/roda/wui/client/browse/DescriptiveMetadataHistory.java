@@ -253,7 +253,7 @@ public class DescriptiveMetadataHistory extends Composite {
     }
 
     List<ResourceVersion> versionList = new ArrayList<>(descriptiveMetadataVersions.getVersions());
-    versionList.sort((v1, v2) -> (int) (v2.getCreatedDate().getTime() - v1.getCreatedDate().getTime()));
+    versionList.sort(ResourceVersion.NEWEST_FIRST);
 
     boolean isFirst = true;
 
