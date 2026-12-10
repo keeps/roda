@@ -10,7 +10,6 @@ package org.roda.core.transaction;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
 import org.roda.core.RodaCoreFactory;
 import org.roda.core.config.ConfigurationManager;
@@ -60,10 +59,8 @@ public class TransactionContextFactory {
   public TransactionalStorageService createTransactionalStorageService(StorageService mainStorageService,
     TransactionLog transactionLog) throws RODATransactionException {
 
-    Path stagingStoragePath = Paths.get(configurationManager.getRodaConfiguration()
-      .getString(RodaConstants.CORE_STAGING_STORAGE_PATH, configurationManager.getStagingStoragePath().toString()));
-
-    Path transactionalStoragePath = stagingStoragePath.resolve(transactionLog.getId().toString());
+    Path transactionalStoragePath = configurationManager.getStagingStoragePath()
+      .resolve(transactionLog.getId().toString());
 
     String newStorageService = configurationManager.getRodaConfiguration()
       .getString(RodaConstants.CORE_STORAGE_NEW_SERVICE);

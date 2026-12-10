@@ -221,28 +221,20 @@ public class RODATransactionManager {
   public void cleanCommittedTransactions(UUID transactionId)
     throws RODATransactionException, NotFoundException, GenericException {
 
-    TransactionLog transactionLog = transactionLogService.getTransactionLog(transactionId);
+    Path stagingStoragePath = ConfigurationManager.getInstance().getStagingStoragePath();
+    String id = transactionId.toString();
 
-    // Remove the transactional history storage path if it exists
-    TransactionalContext context = getContext(transactionLog);
+    deleteIfExists(stagingStoragePath.resolve(id));
+    deleteIfExists(stagingStoragePath.resolve(id + FileStorageService.HISTORY_SUFFIX));
+    deleteIfExists(stagingStoragePath.resolve(RodaConstants.TRASH_CONTAINER).resolve(id));
 
-    TransactionalStorageService storageService = context.transactionalStorageService();
-    StorageService stagingStorageService = storageService.getStagingStorageService();
-    if (stagingStorageService instanceof FileStorageService fileStorageService) {
-      Path historyPath = fileStorageService.getHistoryPath();
-      if (FSUtils.exists(historyPath)) {
-        FSUtils.deletePath(historyPath);
-      }
-    }
-
-    // Remove the transactional storage path if it exists
-    Path transactionPath = ConfigurationManager.getInstance().getStagingStoragePath().resolve(transactionId.toString());
-    if (FSUtils.exists(transactionPath)) {
-      FSUtils.deletePath(transactionPath);
-    }
-
-    // Clean up the transaction log
     transactionLogService.cleanUp(transactionId);
+  }
+
+  private void deleteIfExists(Path path) throws NotFoundException, GenericException {
+    if (FSUtils.exists(path)) {
+      FSUtils.deletePath(path);
+    }
   }
 
   private TransactionalContext getContext(TransactionLog transactionLog) throws RODATransactionException {
