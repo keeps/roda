@@ -5414,7 +5414,8 @@ public class DefaultModelService implements ModelService {
       accessKey.setExpirationDate(expirationDate);
     }
 
-    String plainTextToken = JwtUtils.generateToken(accessKey.getUserName(), accessKey.getExpirationDate());
+    String plainTextToken = JwtUtils.generateAccessKeyToken(accessKey.getUserName(), accessKey.getExpirationDate(),
+      accessKey.getId());
 
     String hashedToken = CryptographyUtils.hashTokenSHA256(plainTextToken);
     accessKey.setKey(hashedToken);
@@ -5481,6 +5482,19 @@ public class DefaultModelService implements ModelService {
     storage.updateBinaryContent(accessKeysStoragePath, new StringContentPayload(accessKeyAsJson), false, false, false,
       null);
 
+    return accessKey;
+  }
+
+  @Override
+  public AccessKey regenerateAccessKey(AccessKey accessKey, Date expirationDate, String updatedBy)
+    throws AuthorizationDeniedException, RequestNotValidException, NotFoundException, GenericException {
+    String plainTextToken = JwtUtils.generateAccessKeyToken(accessKey.getUserName(), expirationDate,
+      accessKey.getId());
+    accessKey.setKey(CryptographyUtils.hashTokenSHA256(plainTextToken));
+    accessKey.setExpirationDate(expirationDate);
+    updateAccessKey(accessKey, updatedBy);
+
+    accessKey.setKey(plainTextToken);
     return accessKey;
   }
 
