@@ -10,6 +10,7 @@ package org.roda.wui.client.common.search;
 import java.io.Serializable;
 import java.util.List;
 
+import org.roda.core.data.v2.index.filter.FilterParameter;
 import org.roda.wui.client.common.utils.Tree;
 
 public class SearchField implements Serializable {
@@ -22,6 +23,9 @@ public class SearchField implements Serializable {
   private Tree<String> terms;
   private String suggestField;
   private boolean suggestPartial;
+  private boolean nestedGroup = false;
+  private FilterParameter nestedParentFilter;
+  private String nestedHeaderLabel;
 
   public SearchField() {
     super();
@@ -115,10 +119,40 @@ public class SearchField implements Serializable {
     this.suggestPartial = suggestPartial;
   }
 
+  public boolean isNestedGroup() {
+    return nestedGroup;
+  }
+
+  public void setNestedGroup(boolean nestedGroup) {
+    this.nestedGroup = nestedGroup;
+  }
+
+  public FilterParameter getNestedParentFilter() {
+    return nestedParentFilter;
+  }
+
+  public void setNestedParentFilter(FilterParameter nestedParentFilter) {
+    this.nestedParentFilter = nestedParentFilter;
+  }
+
+  /**
+   * @return the label shown in the header of a nested group's panel, e.g.
+   *         "Contains Email where...", as opposed to {@link #getLabel()}, which
+   *         is shown in the field selector, e.g. "Emails".
+   */
+  public String getNestedHeaderLabel() {
+    return nestedHeaderLabel;
+  }
+
+  public void setNestedHeaderLabel(String nestedHeaderLabel) {
+    this.nestedHeaderLabel = nestedHeaderLabel;
+  }
+
   @Override
   public String toString() {
     return "SearchField [id=" + id + ", searchFields=" + searchFields + ", label=" + label + ", type=" + type
       + ", fixed=" + fixed + ", terms=" + terms + ", suggestField=" + suggestField + ", suggestPartial="
-      + suggestPartial + "]";
+      + suggestPartial + ", nestedGroup=" + nestedGroup + ", nestedParentFilter=" + nestedParentFilter
+      + ", nestedHeaderLabel=" + nestedHeaderLabel + "]";
   }
 }

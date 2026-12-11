@@ -1067,6 +1067,7 @@ public final class RodaConstants {
   public static final String INDEX_UUID = "uuid";
   public static final String INDEX_ID = "id";
   public static final String INDEX_STATE = "state";
+  public static final String INDEX_CONTENT_TYPE = "content_type";
   public static final String INDEX_SEARCH = "search";
   public static final String INDEX_WILDCARD = "*";
 
@@ -1996,6 +1997,10 @@ public final class RodaConstants {
   public static final String SEARCH_FIELD_TYPE_SUGGEST_FIELD = "suggestField";
   public static final String SEARCH_FIELD_TYPE_SUGGEST_PARTIAL = "suggestPartial";
   public static final String SEARCH_FIELD_TYPE_CONTROLLED = "controlled";
+  public static final String SEARCH_FIELD_TYPE_NESTED_GROUP = "nested_group";
+  public static final String SEARCH_FIELD_NESTED_PARENT_CONTENT_TYPE = "nested_parent_content_type";
+  public static final String SEARCH_FIELD_NESTED_FIELDS = "nested_fields";
+  public static final String SEARCH_FIELD_NESTED_HEADER_I18N = "nested_header_i18n";
   public static final String SEARCH_WITH_PREFILTER_HANDLER = "$prefilter";
   public static final String SEARCH_WITH_SAVED_HANDLER = "$savedSearch";
 

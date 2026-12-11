@@ -93,11 +93,17 @@ public class SearchFieldPanel extends Composite implements HasValueChangeHandler
   private CheckBox inputCheckBox;
   // Suggestion
   private SearchSuggestBox<?> inputSearchSuggestBox = null;
-
   // controlled
   private ListBox inputControlled;
+  // Nested group
+  private NestedSearchGroupPanel inputNestedGroup = null;
 
-  public SearchFieldPanel(Consumer<Integer> innerKeydownHandler) {
+  private final String classSimpleName;
+  private final Consumer<Integer> innerKeydownHandler;
+
+  public SearchFieldPanel(String classSimpleName, Consumer<Integer> innerKeydownHandler) {
+    this.classSimpleName = classSimpleName;
+    this.innerKeydownHandler = innerKeydownHandler;
     panel = new FlowPanel();
     leftPanel = new FlowPanel();
     inputPanel = new FlowPanel();
@@ -257,52 +263,128 @@ public class SearchFieldPanel extends Composite implements HasValueChangeHandler
     return searchAdvancedFields.getSelectedValue();
   }
 
+  /**
+   * Builds the filter for this field from its input, delegating to the builder
+   * of the field's type.
+   *
+   * @return the filter, or {@code null} if the input is not filled.
+   */
   public FilterParameter getFilter() {
-    FilterParameter filterParameter = null;
     String type = searchField.getType();
-    List<String> searchFields = searchField.getSearchFields();
 
-    if (searchFields != null && !searchFields.isEmpty()) {
-      String field = searchFields.get(0);
-
-      if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_DATE) && dateValid(inputDateBox)) {
-        filterParameter = new DateIntervalFilterParameter(field, field, Humanize.parseCivilDate(inputDateBox.getValue()),
-          Humanize.parseCivilDate(inputDateBox.getValue()), RodaConstants.DateGranularity.DAY, 0);
-      } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_DATE_INTERVAL)
-        && dateIntervalValid(inputDateBoxFrom, inputDateBoxTo) && searchFields.size() >= 2) {
-        String fieldTo = searchField.getSearchFields().get(1);
-        filterParameter = new DateIntervalFilterParameter(field, fieldTo,
-          Humanize.parseCivilDate(inputDateBoxFrom.getValue()), Humanize.parseCivilDate(inputDateBoxTo.getValue()),
-          RodaConstants.DateGranularity.DAY, 0);
-      } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_DATE_INTERVAL)
-        && dateIntervalValid(inputDateBoxFrom, inputDateBoxTo)) {
-        filterParameter = new DateIntervalFilterParameter(field, field,
-          Humanize.parseCivilDate(inputDateBoxFrom.getValue()), Humanize.parseCivilDate(inputDateBoxTo.getValue()),
-          RodaConstants.DateGranularity.DAY, 0);
-      } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_NUMERIC) && valid(inputNumeric)) {
-        filterParameter = new BasicSearchFilterParameter(field, inputNumeric.getValue());
-      } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_NUMERIC_INTERVAL)
-        && intervalValid(inputNumericFrom, inputNumericTo)) {
-        filterParameter = new LongRangeFilterParameter(field, inputNumericFrom.getValue(), inputNumericTo.getValue());
-      } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_STORAGE)
-        && intervalValid(inputStorageSizeFrom, inputStorageSizeTo)) {
-        filterParameter = new LongRangeFilterParameter(field,
-          Humanize.parseFileSize(inputStorageSizeFrom.getValue(), inputStorageSizeList.getSelectedValue()),
-          Humanize.parseFileSize(inputStorageSizeTo.getValue(), inputStorageSizeList.getSelectedValue()));
-      } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_BOOLEAN) && valid(inputCheckBox)) {
-        filterParameter = new SimpleFilterParameter(field, Boolean.toString(inputCheckBox.getValue()));
-      } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_SUGGEST) && valid(inputSearchSuggestBox)) {
-        filterParameter = new SimpleFilterParameter(
-          inputSearchSuggestBox.isAllowPartial() ? field + RodaConstants.INDEX_SEARCH_SUFFIX : field,
-          inputSearchSuggestBox.getValue());
-      } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_CONTROLLED)) {
-        filterParameter = new SimpleFilterParameter(field, inputControlled.getSelectedValue());
-      } else if (valid(inputText)) {
-        filterParameter = new BasicSearchFilterParameter(field, inputText.getValue());
-      }
+    if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_NESTED_GROUP)) {
+      return getNestedGroupFilter();
+    } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_DATE)) {
+      return getDateFilter();
+    } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_DATE_INTERVAL)) {
+      return getDateIntervalFilter();
+    } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_NUMERIC)) {
+      return getNumericFilter();
+    } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_NUMERIC_INTERVAL)) {
+      return getNumericIntervalFilter();
+    } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_STORAGE)) {
+      return getStorageFilter();
+    } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_BOOLEAN)) {
+      return getBooleanFilter();
+    } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_SUGGEST)) {
+      return getSuggestFilter();
+    } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_CONTROLLED)) {
+      return getControlledFilter();
+    } else {
+      return getTextFilter();
     }
+  }
 
-    return filterParameter;
+  private FilterParameter getNestedGroupFilter() {
+    return inputNestedGroup != null ? inputNestedGroup.getFilter() : null;
+  }
+
+  private FilterParameter getDateFilter() {
+    List<String> indexFields = searchField.getSearchFields();
+    if (indexFields == null || indexFields.isEmpty() || !dateValid(inputDateBox)) {
+      return null;
+    }
+    String field = indexFields.get(0);
+    return new DateIntervalFilterParameter(field, field, Humanize.parseCivilDate(inputDateBox.getValue()),
+      Humanize.parseCivilDate(inputDateBox.getValue()), RodaConstants.DateGranularity.DAY, 0);
+  }
+
+  private FilterParameter getDateIntervalFilter() {
+    List<String> indexFields = searchField.getSearchFields();
+    if (indexFields == null || indexFields.isEmpty() || !dateIntervalValid(inputDateBoxFrom, inputDateBoxTo)) {
+      return null;
+    }
+    String fieldFrom = indexFields.get(0);
+    String fieldTo = indexFields.size() >= 2 ? indexFields.get(1) : fieldFrom;
+    return new DateIntervalFilterParameter(fieldFrom, fieldTo, Humanize.parseCivilDate(inputDateBoxFrom.getValue()),
+      Humanize.parseCivilDate(inputDateBoxTo.getValue()), RodaConstants.DateGranularity.DAY, 0);
+  }
+
+  private FilterParameter getNumericFilter() {
+    List<String> indexFields = searchField.getSearchFields();
+    if (indexFields == null || indexFields.isEmpty() || !valid(inputNumeric)) {
+      return null;
+    }
+    String field = indexFields.get(0);
+    return new BasicSearchFilterParameter(field, inputNumeric.getValue());
+  }
+
+  private FilterParameter getNumericIntervalFilter() {
+    List<String> indexFields = searchField.getSearchFields();
+    if (indexFields == null || indexFields.isEmpty() || !intervalValid(inputNumericFrom, inputNumericTo)) {
+      return null;
+    }
+    String field = indexFields.get(0);
+    return new LongRangeFilterParameter(field, inputNumericFrom.getValue(), inputNumericTo.getValue());
+  }
+
+  private FilterParameter getStorageFilter() {
+    List<String> indexFields = searchField.getSearchFields();
+    if (indexFields == null || indexFields.isEmpty() || !intervalValid(inputStorageSizeFrom, inputStorageSizeTo)) {
+      return null;
+    }
+    String field = indexFields.get(0);
+    return new LongRangeFilterParameter(field,
+      Humanize.parseFileSize(inputStorageSizeFrom.getValue(), inputStorageSizeList.getSelectedValue()),
+      Humanize.parseFileSize(inputStorageSizeTo.getValue(), inputStorageSizeList.getSelectedValue()));
+  }
+
+  private FilterParameter getBooleanFilter() {
+    List<String> indexFields = searchField.getSearchFields();
+    if (indexFields == null || indexFields.isEmpty() || !valid(inputCheckBox)) {
+      return null;
+    }
+    String field = indexFields.get(0);
+    return new SimpleFilterParameter(field, Boolean.toString(inputCheckBox.getValue()));
+  }
+
+  private FilterParameter getSuggestFilter() {
+    List<String> indexFields = searchField.getSearchFields();
+    if (indexFields == null || indexFields.isEmpty() || !valid(inputSearchSuggestBox)) {
+      return null;
+    }
+    String field = indexFields.get(0);
+    return new SimpleFilterParameter(
+      inputSearchSuggestBox.isAllowPartial() ? field + RodaConstants.INDEX_SEARCH_SUFFIX : field,
+      inputSearchSuggestBox.getValue());
+  }
+
+  private FilterParameter getControlledFilter() {
+    List<String> indexFields = searchField.getSearchFields();
+    if (indexFields == null || indexFields.isEmpty()) {
+      return null;
+    }
+    String field = indexFields.get(0);
+    return new SimpleFilterParameter(field, inputControlled.getSelectedValue());
+  }
+
+  private FilterParameter getTextFilter() {
+    List<String> indexFields = searchField.getSearchFields();
+    if (indexFields == null || indexFields.isEmpty() || !valid(inputText)) {
+      return null;
+    }
+    String field = indexFields.get(0);
+    return new BasicSearchFilterParameter(field, inputText.getValue());
   }
 
   public void listBoxSearchField(String field) {
@@ -336,8 +418,13 @@ public class SearchFieldPanel extends Composite implements HasValueChangeHandler
   private void setInputPanel(String type, String label) {
     inputPanel.clear();
     inputPanel.removeStyleName("full_width");
+    inputNestedGroup = null;
 
-    if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_DATE)) {
+    if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_NESTED_GROUP)) {
+      inputNestedGroup = new NestedSearchGroupPanel(classSimpleName, searchField, innerKeydownHandler);
+      inputPanel.add(inputNestedGroup);
+      inputPanel.addStyleName("full_width");
+    } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_DATE)) {
       inputPanel.add(inputDateBox);
       inputDateBox.getElement().setAttribute("title", label);
     } else if (type.equals(RodaConstants.SEARCH_FIELD_TYPE_DATE_INTERVAL)) {
@@ -408,7 +495,7 @@ public class SearchFieldPanel extends Composite implements HasValueChangeHandler
   }
 
   private boolean valid(SearchSuggestBox<?> input) {
-    return !input.getValue().isEmpty();
+    return input != null && !input.getValue().isEmpty();
   }
 
   private boolean valid(CheckBox input) {

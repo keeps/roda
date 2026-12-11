@@ -4959,6 +4959,62 @@ td.datePickerMonth, td.datePickerYear {
     padding-top: 2px;
 }
 
+.search-field-nested-group {
+    width: 100%;
+    border: 1px solid COLOR_GREY_LIGHT;
+    border-radius: 4px;
+    padding: 4px 8px;
+}
+
+.search-field-nested-group-header {
+    cursor: pointer;
+    font-style: italic;
+    padding: 2px 0;
+    outline: none;
+}
+
+/* label on the left, expand arrow on the right */
+.search-field-nested-group-header-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.search-field-nested-group-header i {
+    width: 14px;
+    text-align: center;
+}
+
+.search-field-nested-group-body {
+    margin-top: 6px;
+}
+
+.search-field-nested-group-body .searchAdvancedFieldsPanel {
+    margin-bottom: 8px;
+}
+
+.search-field-nested-group-body .searchAdvancedFieldsPanel.empty {
+    margin-bottom: 0;
+}
+
+/* Inside a nested group the row is narrower than at the top level, so the
+   duplicate field warning is laid out in the flow, wrapped onto its own line
+   below the row, instead of being absolutely positioned with a fixed width */
+.search-field-nested-group-body .search-field-warning {
+    height: auto;
+    flex-wrap: wrap;
+}
+
+.search-field-nested-group-body .search-field-warning-panel {
+    position: static;
+    flex-basis: 100%;
+}
+
+.search-field-nested-group-body .search-field-warning-label {
+    position: static;
+    width: auto;
+}
+
 .search-field-remove {
     font-size: 1.2rem;
     width: 20px;

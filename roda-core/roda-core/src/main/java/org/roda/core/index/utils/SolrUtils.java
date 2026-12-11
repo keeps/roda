@@ -1080,13 +1080,15 @@ public class SolrUtils {
     parseFilterParameter(blockMask, parameter.getParentFilter(), prefixWithANDOperatorIfBuilderNotEmpty);
     String replace = blockMask.toString().replace(": ", ":");
 
+    appendANDOperator(ret, prefixWithANDOperatorIfBuilderNotEmpty);
     if (parameter.getChildrenFilter() != null) {
       StringBuilder someChildren = new StringBuilder();
       parseFilterParameter(someChildren, parameter.getChildrenFilter(), prefixWithANDOperatorIfBuilderNotEmpty);
 
-      ret.append("{!parent which=").append(replace).append("} ").append(someChildren);
+      ret.append("({!parent which=").append(replace).append(" v='")
+        .append(escapeSolrLocalParamValue(someChildren.toString())).append("'})");
     } else {
-      ret.append("{!parent which=").append(replace).append("}");
+      ret.append("({!parent which=").append(replace).append("})");
     }
   }
 
