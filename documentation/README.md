@@ -28,6 +28,7 @@ Among others articles, in this series of documentation you will find information
     - [External Authentication with CAS protocol](Central_Authentication_Service.md)
     - [Disposal feature](Disposal.md)
     - [Default AIP Permissions](Permissions.md)
+    - [eDisMax basic search and highlighting](EDismax_Basic_Search.md)
 
 - Contributing
     - [Developers guide](Developers_Guide.md)
