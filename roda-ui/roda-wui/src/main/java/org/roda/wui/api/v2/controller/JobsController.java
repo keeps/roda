@@ -7,6 +7,7 @@
  */
 package org.roda.wui.api.v2.controller;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +19,7 @@ import org.roda.core.data.exceptions.GenericException;
 import org.roda.core.data.exceptions.JobAlreadyStartedException;
 import org.roda.core.data.exceptions.JobStateNotPendingException;
 import org.roda.core.data.exceptions.NotFoundException;
+import org.roda.core.data.exceptions.RODAException;
 import org.roda.core.data.exceptions.RequestNotValidException;
 import org.roda.core.data.v2.StreamResponse;
 import org.roda.core.data.v2.generics.LongResponse;
@@ -49,23 +51,31 @@ import org.roda.wui.api.v2.exceptions.RESTException;
 import org.roda.wui.api.v2.exceptions.model.ErrorResponseMessage;
 import org.roda.wui.api.v2.services.IndexService;
 import org.roda.wui.api.v2.services.JobService;
+import org.roda.wui.api.v2.services.TransferredResourceService;
 import org.roda.wui.api.v2.utils.ApiUtils;
 import org.roda.wui.api.v2.utils.CommonServicesUtils;
 import org.roda.wui.api.v2.utils.ExtraMediaType;
 import org.roda.wui.client.common.utils.JobUtils;
 import org.roda.wui.client.services.JobsRestService;
 import org.roda.wui.common.ControllerAssistant;
+import org.roda.wui.common.RequestControllerAssistant;
 import org.roda.wui.common.model.RequestContext;
 import org.roda.wui.common.utils.RequestUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -90,6 +100,12 @@ public class JobsController implements JobsRestService, Exportable {
 
   @Autowired
   IndexService indexService;
+
+  @Autowired
+  TransferredResourceService transferredResourceService;
+
+  @Autowired
+  RequestHandler requestHandler;
 
   @Override
   public Job getJobFromModel(String jobId) {
@@ -154,6 +170,49 @@ public class JobsController implements JobsRestService, Exportable {
       controllerAssistant.registerAction(requestContext, state, RodaConstants.CONTROLLER_JOB_CREATE_REQUEST,
         jobRequest);
     }
+  }
+
+  @PostMapping(path = "/ingest", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(summary = "Create ingest job from an uploaded SIP", description = "Uploads a SIP to the transfer area and creates an ingest job for it in a single call. "
+    + "Requires permission to create jobs and to create transferred resources. "
+    + "The optional webhook receives an HTTP POST with the job as JSON when the job finishes (or only when it fails, if the ingest parameter "
+    + "'parameter.notification_when_failed' is true). The webhook must match one of the origins configured in "
+    + "'core.notification.webhook.allowed_destinations' and must not resolve to an internal address; otherwise the request is rejected. "
+    + "Without auto-accept, the job finishes with the AIPs waiting for appraisal.", responses = {
+      @ApiResponse(responseCode = "201", description = "Ingest job created", content = @Content(schema = @Schema(implementation = Job.class))),
+      @ApiResponse(responseCode = "400", description = "Invalid webhook, plugin or parameters; nothing was stored", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class))),
+      @ApiResponse(responseCode = "409", description = "Already exists", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class)))})
+  public Job createIngestJob(
+    @Parameter(content = @Content(mediaType = "multipart/form-data", schema = @Schema(implementation = MultipartFile.class)), description = "The SIP file") @RequestPart(value = "resource") MultipartFile resource,
+    @Parameter(description = "Folder of the transfer area where the SIP is stored (defaults to the root)") @RequestParam(name = "parent-uuid", required = false) String parentUUID,
+    @Parameter(description = "Ingest plugin id (defaults to org.roda.core.plugins.base.ingest.v2.ConfigurableIngestPlugin)") @RequestParam(name = "plugin", required = false) String plugin,
+    @Parameter(description = "Ingest plugin parameters, as a JSON object with string values (e.g. {\"parameter.do_auto_accept\": \"true\"})") @RequestParam(name = "parameters", required = false) String parameters,
+    @Parameter(description = "URL called when the ingest job finishes") @RequestParam(name = "webhook", required = false) String webhook,
+    @Parameter(description = "Job name (defaults to \"API Ingest workflow\")") @RequestParam(name = "name", required = false) String name) {
+
+    return requestHandler.processRequest(new RequestHandler.RequestProcessor<Job>() {
+      @Override
+      public Job process(RequestContext requestContext, RequestControllerAssistant controllerAssistant)
+        throws RODAException, RESTException, IOException {
+        String fileName = resource.getOriginalFilename();
+        controllerAssistant.setParameters(RodaConstants.CONTROLLER_NAME_PARAM, name,
+          RodaConstants.CONTROLLER_JOB_PLUGIN_PARAM, plugin, RodaConstants.CONTROLLER_JOB_PLUGIN_PARAMETERS_PARAM,
+          parameters, RodaConstants.CONTROLLER_JOB_WEBHOOK_PARAM, webhook, RodaConstants.CONTROLLER_PATH_PARAM,
+          parentUUID, RodaConstants.CONTROLLER_FILENAME_PARAM, fileName);
+        // this method's roles cover the job creation; storing the SIP needs the same roles as uploading it directly
+        if (!UserUtility.hasPermissions(requestContext.getUser(),
+          RodaConstants.PERMISSION_METHOD_CREATE_TRANSFERRED_RESOURCE_FILE)) {
+          throw new AuthorizationDeniedException("The user '" + requestContext.getUser().getId()
+            + "' does not have all needed permissions to create a transferred resource");
+        }
+        Job job = transferredResourceService.createTransferredResourceAndIngest(requestContext.getUser(), parentUUID,
+          fileName, resource.getInputStream(), plugin, parameters, webhook, name);
+        controllerAssistant.setRelatedObjectId(job.getId());
+        controllerAssistant.addParameters(RodaConstants.CONTROLLER_JOB_ID_PARAM, job.getId());
+        return job;
+      }
+    });
   }
 
   @Override
