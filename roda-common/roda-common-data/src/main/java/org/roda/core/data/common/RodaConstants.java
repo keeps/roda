@@ -779,6 +779,9 @@ public final class RodaConstants {
   public static final String CONTROLLER_JOB_JUST_FAILED_PARAM = "justFailed";
   public static final String CONTROLLER_JOB_REPORT_ID_PARAM = "jobReportId";
   public static final String CONTROLLER_JOB_ATTACHMENT_ID_PARAM = "attachmentId";
+  public static final String CONTROLLER_JOB_PLUGIN_PARAM = "plugin";
+  public static final String CONTROLLER_JOB_PLUGIN_PARAMETERS_PARAM = "pluginParameters";
+  public static final String CONTROLLER_JOB_WEBHOOK_PARAM = "webhook";
 
   public static final String CONTROLLER_REPRESENTATION_INFORMATION_PARAM = RODA_OBJECT_REPRESENTATION_INFORMATION;
   public static final String CONTROLLER_REPRESENTATION_INFORMATION_ID_PARAM = "representationInformationId";
@@ -1721,6 +1724,8 @@ public final class RodaConstants {
 
   public static final String NOTIFICATION_HTTP_ENDPOINT = "ingest.http_notification.endpoint";
   public static final String NOTIFICATION_HTTP_TIMEOUT = "ingest.http_notification.timeout";
+  public static final String NOTIFICATION_HTTP_ENDPOINT_RESTRICTED = "ingest.http_notification.endpoint_restricted";
+  public static final String NOTIFICATION_WEBHOOK_ALLOWED_DESTINATIONS = "core.notification.webhook.allowed_destinations";
 
   /* DIPs */
   public static final String DIP_ID = "id";
