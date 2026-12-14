@@ -268,6 +268,17 @@ public class LdapUtility {
       applyLdif();
 
       createRoles(configuration);
+    } else {
+      createMissingRoles(configuration);
+    }
+  }
+
+  private void createMissingRoles(Configuration configuration) {
+    try {
+      addOrganizationUnitIfNotExists(ldapRolesDN);
+      createRoles(configuration);
+    } catch (GenericException | RuntimeException e) {
+      LOGGER.warn("Could not create the roles missing from LDAP", e);
     }
   }
 

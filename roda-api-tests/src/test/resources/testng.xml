@@ -12,6 +12,12 @@
     </packages>
   </test>
 
+  <test name="Members API Tests">
+    <packages>
+      <package name="org.roda.tests.api.members"/>
+    </packages>
+  </test>
+
   <test name="Ingest Lifecycle Tests">
     <packages>
       <package name="org.roda.tests.api.lifecycle"/>

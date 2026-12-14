@@ -14,8 +14,10 @@ import com.google.gwt.event.logical.shared.HasValueChangeHandlers;
 import com.google.gwt.event.logical.shared.ValueChangeEvent;
 import com.google.gwt.event.logical.shared.ValueChangeHandler;
 import com.google.gwt.event.shared.HandlerRegistration;
+import com.google.gwt.safehtml.shared.SafeHtmlUtils;
 import com.google.gwt.user.client.ui.CheckBox;
 import com.google.gwt.user.client.ui.FlowPanel;
+import com.google.gwt.user.client.ui.HTML;
 import com.google.gwt.user.client.ui.Label;
 import config.i18n.client.ClientMessages;
 import org.roda.core.data.v2.user.Group;
@@ -55,6 +57,7 @@ public class PermissionsPanel extends FlowPanel implements HasValueChangeHandler
   private final FlowPanel categoriesContainer;
   private final boolean viewOnly;
   private final boolean expanded;
+  private final boolean onlyGrantedRoles;
   private List<String> userSelections;
   private boolean enabled;
   // New instance fields to support refreshing
@@ -62,6 +65,10 @@ public class PermissionsPanel extends FlowPanel implements HasValueChangeHandler
   private Runnable onDataLoadedCallback;
 
   public PermissionsPanel(RODAMember member, boolean viewOnly, boolean expanded) {
+    this(member, viewOnly, expanded, false);
+  }
+
+  public PermissionsPanel(RODAMember member, boolean viewOnly, boolean expanded, boolean onlyGrantedRoles) {
     this.allPermissions = new ArrayList<>();
     this.userSelections = new ArrayList<>();
     this.categoryPanels = new LinkedHashMap<>();
@@ -69,6 +76,7 @@ public class PermissionsPanel extends FlowPanel implements HasValueChangeHandler
     this.member = member;
     this.viewOnly = viewOnly;
     this.expanded = expanded;
+    this.onlyGrantedRoles = onlyGrantedRoles;
 
     loading = new LoadingPopup(this);
 
@@ -136,6 +144,10 @@ public class PermissionsPanel extends FlowPanel implements HasValueChangeHandler
     List<String> roles = ConfigurationManager.getStringList("ui.role");
 
     for (String role : roles) {
+      if (onlyGrantedRoles && !member.getAllRoles().contains(role)) {
+        continue;
+      }
+
       String description;
       try {
         description = messages.role(role);
@@ -170,6 +182,13 @@ public class PermissionsPanel extends FlowPanel implements HasValueChangeHandler
         categoriesContainer.add(categoryPanel);
       }
       categoryPanel.addPermission(permission);
+    }
+
+    if (onlyGrantedRoles && categoryPanels.isEmpty()) {
+      Label emptyLabel = new HTML(
+        SafeHtmlUtils.fromSafeConstant(messages.noItemsToDisplayPreFilters(messages.permissionsTab())));
+      emptyLabel.addStyleName("basicTableEmpty");
+      categoriesContainer.add(emptyLabel);
     }
 
     if (!viewOnly) {
