@@ -53,6 +53,9 @@ import org.roda.core.data.v2.index.select.SelectedItems;
 import org.roda.core.data.v2.index.select.SelectedItemsFilter;
 import org.roda.core.data.v2.index.select.SelectedItemsList;
 import org.roda.core.data.v2.jobs.Job;
+import org.roda.core.data.v2.jobs.PluginInfo;
+import org.roda.core.data.v2.jobs.PreservationActionInfo;
+import org.roda.core.data.v2.jobs.PreservationActionInfoList;
 import org.roda.core.data.v2.log.LogEntryState;
 import org.roda.core.data.v2.notifications.Notification;
 import org.roda.core.data.v2.notifications.NotificationState;
@@ -68,6 +71,7 @@ import org.roda.core.model.utils.LdapGroup;
 import org.roda.core.model.utils.LdapUtility;
 import org.roda.core.model.utils.UserUtility;
 import org.roda.core.plugins.base.maintenance.ChangeRodaMemberStatusPlugin;
+import org.roda.core.plugins.orchestrate.JobsHelper;
 import org.roda.core.repository.ldap.LdapGroupRepository;
 import org.roda.core.util.IdUtils;
 import org.roda.wui.api.v2.exceptions.RESTException;
@@ -96,6 +100,9 @@ public class MembersService {
 
   @Autowired
   LdapGroupRepository ldapGroupRepository;
+
+  @Autowired
+  ConfigurationsService configurationsService;
 
   private static List<String> getMemberUuidFromSelectedItems(SelectedItems<RODAMember> members)
     throws GenericException, RequestNotValidException {
@@ -664,5 +671,82 @@ public class MembersService {
     }
     return groups;
 
+  }
+
+  public PreservationActionInfoList retrievePreservationActions(String localeString) {
+    List<PreservationActionInfo> actions = new ArrayList<>();
+    for (String alias : JobsHelper.aliases()) {
+      String role = JobsHelper.roleOf(alias);
+      String pluginClass = JobsHelper.pluginOf(alias);
+      PluginInfo pluginInfo = pluginClass == null ? null
+        : RodaCoreFactory.getPluginManager().getPluginInfo(pluginClass);
+      if (role != null && pluginInfo != null) {
+        actions.add(new PreservationActionInfo(alias, role,
+          configurationsService.translatePlugin(pluginInfo, localeString)));
+      } else {
+        LOGGER.warn("Preservation action '{}' is not fully configured and will not be listed", alias);
+      }
+    }
+    return new PreservationActionInfoList(actions);
+  }
+
+  public User addPreservationActionsToUser(String id, List<String> aliases)
+    throws GenericException, NotFoundException, AuthorizationDeniedException, AlreadyExistsException,
+    RequestNotValidException {
+    User user = RodaCoreFactory.getModelService().retrieveUser(id);
+    if (user == null) {
+      throw new NotFoundException("User not found: " + id);
+    }
+    user.getDirectRoles().addAll(preservationActionRoles(aliases));
+    User updated = RodaCoreFactory.getModelService().updateUser(user, null, true);
+    RodaCoreFactory.getIndexService().commit(true, RODAMember.class);
+    return updated;
+  }
+
+  public User removePreservationActionFromUser(String id, String alias)
+    throws GenericException, NotFoundException, AuthorizationDeniedException, AlreadyExistsException,
+    RequestNotValidException {
+    User user = RodaCoreFactory.getModelService().retrieveUser(id);
+    if (user == null) {
+      throw new NotFoundException("User not found: " + id);
+    }
+    user.getDirectRoles().removeAll(preservationActionRoles(List.of(alias)));
+    User updated = RodaCoreFactory.getModelService().updateUser(user, null, true);
+    RodaCoreFactory.getIndexService().commit(true, RODAMember.class);
+    return updated;
+  }
+
+  public Group addPreservationActionsToGroup(String id, List<String> aliases)
+    throws GenericException, NotFoundException, AuthorizationDeniedException, RequestNotValidException {
+    Group group = RodaCoreFactory.getModelService().retrieveGroup(id);
+    group.getDirectRoles().addAll(preservationActionRoles(aliases));
+    Group updated = RodaCoreFactory.getModelService().updateGroup(group, true);
+    RodaCoreFactory.getIndexService().commit(true, RODAMember.class);
+    return updated;
+  }
+
+  public Group removePreservationActionFromGroup(String id, String alias)
+    throws GenericException, NotFoundException, AuthorizationDeniedException, RequestNotValidException {
+    Group group = RodaCoreFactory.getModelService().retrieveGroup(id);
+    group.getDirectRoles().removeAll(preservationActionRoles(List.of(alias)));
+    Group updated = RodaCoreFactory.getModelService().updateGroup(group, true);
+    RodaCoreFactory.getIndexService().commit(true, RODAMember.class);
+    return updated;
+  }
+
+  private static Set<String> preservationActionRoles(List<String> aliases) throws RequestNotValidException {
+    if (aliases == null || aliases.isEmpty()) {
+      throw new RequestNotValidException("No preservation actions given");
+    }
+    List<String> configured = JobsHelper.aliases();
+    Set<String> roles = new HashSet<>();
+    for (String alias : aliases) {
+      String role = configured.contains(alias) ? JobsHelper.roleOf(alias) : null;
+      if (role == null) {
+        throw new RequestNotValidException("Unknown preservation action: " + alias);
+      }
+      roles.add(role);
+    }
+    return roles;
   }
 }

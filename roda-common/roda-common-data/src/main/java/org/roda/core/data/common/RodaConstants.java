@@ -830,6 +830,7 @@ public final class RodaConstants {
   public static final String CONTROLLER_GROUPNAME_PARAM = "groupname";
   public static final String CONTROLLER_USER_PARAM = "user";
   public static final String CONTROLLER_GROUP_PARAM = "group";
+  public static final String CONTROLLER_PRESERVATION_ACTIONS_PARAM = "preservationActions";
   public static final String CONTROLLER_PERMISSION_TYPE_PARAM = "permissionType";
   public static final String CONTROLLER_NAME_PARAM = "name";
   public static final String CONTROLLER_STATES_PARAM = "states";
@@ -2234,6 +2235,8 @@ public final class RodaConstants {
   public static final String PERMISSION_METHOD_CREATE_USER = "org.roda.wui.api.v2.controller.MembersController.createUser";
   public static final String PERMISSION_METHOD_CREATE_GROUP = "org.roda.wui.api.v2.controller.MembersController.createGroup";
   public static final String PERMISSION_METHOD_UPDATE_USER = "org.roda.wui.api.v2.controller.MembersController.updateUser";
+  public static final String PERMISSION_METHOD_ADD_PRESERVATION_ACTIONS_TO_USER = "org.roda.wui.api.v2.controller.MembersController.addPreservationActionsToUser";
+  public static final String PERMISSION_METHOD_REMOVE_PRESERVATION_ACTION_FROM_USER = "org.roda.wui.api.v2.controller.MembersController.removePreservationActionFromUser";
   public static final String PERMISSION_METHOD_DELETE_USER = "org.roda.wui.api.v2.controller.MembersController.deleteUser";
   public static final String PERMISSION_METHOD_REVOKE_ACCESS_TOKEN = "org.roda.wui.api.v2.controller.MembersController.regenerateAccessKey";
   public static final String PERMISSION_METHOD_DELETE_ACCESS_TOKEN = "org.roda.wui.api.v2.controller.MembersController.deleteAccessKey";

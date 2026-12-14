@@ -106,6 +106,13 @@ public class Job implements Serializable {
   @Column(name = "flushed_at")
   private Date flushedAt;
 
+  @Column(name = "restricted")
+  private Boolean restricted;
+
+  // the job's Permissions as JSON
+  @Column(name = "permissions", columnDefinition = "jsonb")
+  private String permissions;
+
   public Job() {
     // used by JPA and serialization
   }
@@ -252,5 +259,21 @@ public class Job implements Serializable {
 
   public void setFlushedAt(Date flushedAt) {
     this.flushedAt = flushedAt;
+  }
+
+  public Boolean getRestricted() {
+    return restricted;
+  }
+
+  public void setRestricted(Boolean restricted) {
+    this.restricted = restricted;
+  }
+
+  public String getPermissions() {
+    return permissions;
+  }
+
+  public void setPermissions(String permissions) {
+    this.permissions = permissions;
   }
 }

@@ -19,6 +19,8 @@ import org.roda.core.data.v2.aip.MembersLookupResponse;
 import org.roda.core.data.v2.generics.StringResponse;
 import org.roda.core.data.v2.generics.select.SelectedItemsRequest;
 import org.roda.core.data.v2.jobs.Job;
+import org.roda.core.data.v2.jobs.PreservationActionInfoList;
+import org.roda.core.data.v2.jobs.PreservationActionsRequest;
 import org.roda.core.data.v2.notifications.Notification;
 import org.roda.core.data.v2.user.Group;
 import org.roda.core.data.v2.user.RODAMember;
@@ -160,6 +162,44 @@ public interface MembersRestService extends RODAEntityRestService<RODAMember> {
     @ApiResponse(responseCode = "404", description = "Not found", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class)))})
   User removeGroupsFromUser(@Parameter(description = "User identifier") @PathVariable(name = "id") String id,
     @Parameter(description = "Group identifier") @PathVariable(name = "groupId") String groupId);
+
+  @RequestMapping(path = "/preservation-actions", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(summary = "List preservation actions", description = "Lists the preservation actions that can be given to users and groups", responses = {
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = PreservationActionInfoList.class)))})
+  PreservationActionInfoList retrievePreservationActions(
+    @Parameter(description = "The language to be used for internationalization") @RequestParam(name = "lang", defaultValue = "en", required = false) String localeString);
+
+  @RequestMapping(path = "/users/{id}/preservation-actions", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(summary = "Add preservation actions to user", requestBody = @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = PreservationActionsRequest.class))), description = "Allows a user to run the given preservation actions", responses = {
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = User.class))),
+    @ApiResponse(responseCode = "400", description = "Unknown preservation action", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class))),
+    @ApiResponse(responseCode = "404", description = "Not found", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class)))})
+  User addPreservationActionsToUser(@Parameter(description = "User identifier") @PathVariable(name = "id") String id,
+    @Parameter(name = "request", required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)) PreservationActionsRequest request);
+
+  @RequestMapping(path = "/users/{id}/preservation-actions/{alias}", method = RequestMethod.DELETE, produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(summary = "Remove preservation action from user", description = "Stops a user from running the given preservation action", responses = {
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = User.class))),
+    @ApiResponse(responseCode = "400", description = "Unknown preservation action", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class))),
+    @ApiResponse(responseCode = "404", description = "Not found", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class)))})
+  User removePreservationActionFromUser(@Parameter(description = "User identifier") @PathVariable(name = "id") String id,
+    @Parameter(description = "Preservation action alias") @PathVariable(name = "alias") String alias);
+
+  @RequestMapping(path = "/groups/{id}/preservation-actions", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(summary = "Add preservation actions to group", requestBody = @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = PreservationActionsRequest.class))), description = "Allows the members of a group to run the given preservation actions", responses = {
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = Group.class))),
+    @ApiResponse(responseCode = "400", description = "Unknown preservation action", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class))),
+    @ApiResponse(responseCode = "404", description = "Not found", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class)))})
+  Group addPreservationActionsToGroup(@Parameter(description = "Group identifier") @PathVariable(name = "id") String id,
+    @Parameter(name = "request", required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)) PreservationActionsRequest request);
+
+  @RequestMapping(path = "/groups/{id}/preservation-actions/{alias}", method = RequestMethod.DELETE, produces = MediaType.APPLICATION_JSON_VALUE)
+  @Operation(summary = "Remove preservation action from group", description = "Stops the members of a group from running the given preservation action", responses = {
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(schema = @Schema(implementation = Group.class))),
+    @ApiResponse(responseCode = "400", description = "Unknown preservation action", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class))),
+    @ApiResponse(responseCode = "404", description = "Not found", content = @Content(schema = @Schema(implementation = ErrorResponseMessage.class)))})
+  Group removePreservationActionFromGroup(@Parameter(description = "Group identifier") @PathVariable(name = "id") String id,
+    @Parameter(description = "Preservation action alias") @PathVariable(name = "alias") String alias);
 
   @RequestMapping(path = "/users/groups/{id}/removeMember/{userId}", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_VALUE)
   @Operation(summary = "Remove group from user", requestBody = @RequestBody(required = true, content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = String.class))), description = "Removes a group from a user", responses = {

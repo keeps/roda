@@ -10915,3 +10915,54 @@ wui-disposal-hold-data .form-textbox {
     flex: 1;               /* Fills the rest of the screen */
     min-width: 0;          /* Prevents large <pre> code blocks from breaking the flex container */
 }
+
+/* ============================================================
+   Member preservation actions
+============================================================ */
+.preservation-action-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1.6rem;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.preservation-action-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.preservation-action-name {
+    padding: 0;
+    font-weight: 400;
+    cursor: default;
+    background-color: transparent !important;
+}
+
+.preservation-action-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.preservation-action-source,
+.preservation-actions-empty {
+    color: #666666;
+    font-size: 1.3rem;
+}
+
+.preservation-action-item .gwt-CheckBox {
+    flex-shrink: 0;
+}
+
+.preservation-action-item-name {
+    flex: 1;
+}
+
+.add-preservation-actions-dialog .split-panel-column {
+    max-height: 40rem;
+    overflow-y: auto;
+}

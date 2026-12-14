@@ -52,6 +52,8 @@ import org.roda.core.data.v2.index.FindRequest;
 import org.roda.core.data.v2.index.IndexResult;
 import org.roda.core.data.v2.index.SuggestRequest;
 import org.roda.core.data.v2.jobs.Job;
+import org.roda.core.data.v2.jobs.PreservationActionInfoList;
+import org.roda.core.data.v2.jobs.PreservationActionsRequest;
 import org.roda.core.data.v2.log.LogEntryState;
 import org.roda.core.data.v2.notifications.Notification;
 import org.roda.core.data.v2.user.Group;
@@ -790,6 +792,97 @@ public class MembersController implements MembersRestService, Exportable {
       // register action
       controllerAssistant.registerAction(requestContext, state, RodaConstants.CONTROLLER_GROUP_PARAM, id,
         RodaConstants.CONTROLLER_USER_PARAM, userId);
+    }
+  }
+
+  @Override
+  public PreservationActionInfoList retrievePreservationActions(String localeString) {
+    ControllerAssistant controllerAssistant = new ControllerAssistant() {};
+    RequestContext requestContext = RequestUtils.parseHTTPRequest(request);
+    LogEntryState state = LogEntryState.SUCCESS;
+
+    try {
+      controllerAssistant.checkRoles(requestContext.getUser());
+      return membersService.retrievePreservationActions(localeString);
+    } catch (RODAException e) {
+      state = LogEntryState.FAILURE;
+      throw new RESTException(e);
+    } finally {
+      controllerAssistant.registerAction(requestContext, state);
+    }
+  }
+
+  @Override
+  public User addPreservationActionsToUser(String id, @RequestBody PreservationActionsRequest preservationActionsRequest) {
+    ControllerAssistant controllerAssistant = new ControllerAssistant() {};
+    RequestContext requestContext = RequestUtils.parseHTTPRequest(request);
+    LogEntryState state = LogEntryState.SUCCESS;
+
+    try {
+      controllerAssistant.checkRoles(requestContext.getUser());
+      return membersService.addPreservationActionsToUser(id, preservationActionsRequest.getAliases());
+    } catch (RODAException e) {
+      state = LogEntryState.FAILURE;
+      throw new RESTException(e);
+    } finally {
+      controllerAssistant.registerAction(requestContext, state,
+        RodaConstants.CONTROLLER_USER_PARAM, id, RodaConstants.CONTROLLER_PRESERVATION_ACTIONS_PARAM,
+        preservationActionsRequest.getAliases());
+    }
+  }
+
+  @Override
+  public User removePreservationActionFromUser(String id, String alias) {
+    ControllerAssistant controllerAssistant = new ControllerAssistant() {};
+    RequestContext requestContext = RequestUtils.parseHTTPRequest(request);
+    LogEntryState state = LogEntryState.SUCCESS;
+
+    try {
+      controllerAssistant.checkRoles(requestContext.getUser());
+      return membersService.removePreservationActionFromUser(id, alias);
+    } catch (RODAException e) {
+      state = LogEntryState.FAILURE;
+      throw new RESTException(e);
+    } finally {
+      controllerAssistant.registerAction(requestContext, state,
+        RodaConstants.CONTROLLER_USER_PARAM, id, RodaConstants.CONTROLLER_PRESERVATION_ACTIONS_PARAM, alias);
+    }
+  }
+
+  @Override
+  public Group addPreservationActionsToGroup(String id, @RequestBody PreservationActionsRequest preservationActionsRequest) {
+    ControllerAssistant controllerAssistant = new ControllerAssistant() {};
+    RequestContext requestContext = RequestUtils.parseHTTPRequest(request);
+    LogEntryState state = LogEntryState.SUCCESS;
+
+    try {
+      controllerAssistant.checkRoles(requestContext.getUser());
+      return membersService.addPreservationActionsToGroup(id, preservationActionsRequest.getAliases());
+    } catch (RODAException e) {
+      state = LogEntryState.FAILURE;
+      throw new RESTException(e);
+    } finally {
+      controllerAssistant.registerAction(requestContext, state,
+        RodaConstants.CONTROLLER_GROUP_PARAM, id, RodaConstants.CONTROLLER_PRESERVATION_ACTIONS_PARAM,
+        preservationActionsRequest.getAliases());
+    }
+  }
+
+  @Override
+  public Group removePreservationActionFromGroup(String id, String alias) {
+    ControllerAssistant controllerAssistant = new ControllerAssistant() {};
+    RequestContext requestContext = RequestUtils.parseHTTPRequest(request);
+    LogEntryState state = LogEntryState.SUCCESS;
+
+    try {
+      controllerAssistant.checkRoles(requestContext.getUser());
+      return membersService.removePreservationActionFromGroup(id, alias);
+    } catch (RODAException e) {
+      state = LogEntryState.FAILURE;
+      throw new RESTException(e);
+    } finally {
+      controllerAssistant.registerAction(requestContext, state,
+        RodaConstants.CONTROLLER_GROUP_PARAM, id, RodaConstants.CONTROLLER_PRESERVATION_ACTIONS_PARAM, alias);
     }
   }
 
