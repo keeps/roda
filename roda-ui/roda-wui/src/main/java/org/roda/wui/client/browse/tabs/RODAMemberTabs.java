@@ -18,6 +18,7 @@ import org.roda.wui.client.management.members.tabs.AccessKeysTab;
 import org.roda.wui.client.management.members.tabs.RODAMemberDetailsPanel;
 import org.roda.wui.client.management.members.tabs.RODAMemberGroupsTab;
 import org.roda.wui.client.management.members.tabs.RODAMemberPermissionsTab;
+import org.roda.wui.client.management.members.tabs.RODAMemberPreservationActionsTab;
 
 public class RODAMemberTabs extends Tabs {
 
@@ -47,6 +48,13 @@ public class RODAMemberTabs extends Tabs {
       @Override
       public Widget buildTabWidget() {
         return new RODAMemberPermissionsTab(member, actionCallback);
+      }
+    });
+
+    createAndAddTab(SafeHtmlUtils.fromSafeConstant(messages.preservationActionsTab()), new TabContentBuilder() {
+      @Override
+      public Widget buildTabWidget() {
+        return new RODAMemberPreservationActionsTab(member, actionCallback);
       }
     });
 

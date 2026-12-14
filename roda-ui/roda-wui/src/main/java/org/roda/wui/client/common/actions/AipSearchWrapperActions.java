@@ -1007,6 +1007,11 @@ public class AipSearchWrapperActions extends AbstractActionable<IndexedAIP> {
     return aipActionableBundle;
   }
 
+  @Override
+  protected boolean startsPreservationActions(Action<IndexedAIP> action) {
+    return AipSearchWrapperAction.NEW_PROCESS.equals(action);
+  }
+
   public enum AipSearchWrapperAction implements Action<IndexedAIP> {
     NEW_CHILD_AIP_BELOW(RodaConstants.PERMISSION_METHOD_CREATE_AIP_BELOW),
     NEW_CHILD_AIP_TOP(RodaConstants.PERMISSION_METHOD_CREATE_AIP_TOP),

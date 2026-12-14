@@ -411,6 +411,11 @@ public class RepresentationSearchWrapperActions extends AbstractActionable<Index
     return representationActionableBundle;
   }
 
+  @Override
+  protected boolean startsPreservationActions(Action<IndexedRepresentation> action) {
+    return RepresentationSearchWrapperAction.NEW_PROCESS.equals(action);
+  }
+
   public enum RepresentationSearchWrapperAction implements Action<IndexedRepresentation> {
     NEW(RodaConstants.PERMISSION_METHOD_CREATE_REPRESENTATION),
     CHANGE_TYPE(RodaConstants.PERMISSION_METHOD_CHANGE_REPRESENTATION_TYPE),

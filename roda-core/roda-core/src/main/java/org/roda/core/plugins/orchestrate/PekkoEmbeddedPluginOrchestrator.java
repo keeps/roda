@@ -61,6 +61,7 @@ import org.roda.core.data.v2.jobs.JobParallelism;
 import org.roda.core.data.v2.jobs.JobPriority;
 import org.roda.core.data.v2.jobs.PluginType;
 import org.roda.core.data.v2.synchronization.local.LocalInstance;
+import org.roda.core.data.v2.user.User;
 import org.roda.core.index.IndexService;
 import org.roda.core.index.utils.IterableIndexResult;
 import org.roda.core.index.utils.SolrUtils;
@@ -165,6 +166,7 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
       int blockSize = JobsHelper.getBlockSize(plugin);
       Plugin<T> innerPlugin;
       Class<T> modelClassToActOn = (Class<T>) ModelUtils.giveRespectiveModelClass(classToActOn);
+      User creator = JobsHelper.restrictedCreator(model, job);
 
       jobStateInfoActor.tell(Messages.newPluginBeforeAllExecuteIsReady(plugin).withParallelism(job.getParallelism())
         .withJobPriority(job.getPriority()), jobActor);
@@ -180,7 +182,8 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
             innerPlugin = getNewPluginInstanceAndInitJobPluginInfo(plugin, job, modelClassToActOn, blockSize, jobActor);
             jobStateInfoActor.tell(Messages
               .newPluginExecuteIsReady(innerPlugin,
-                LiteRODAObjectFactory.transformIntoLiteWithCause(model, indexObjects))
+                JobsHelper.refuseNotAllowed(model, job, creator,
+                  LiteRODAObjectFactory.transformIntoLiteWithCause(model, indexObjects)))
               .withJobPriority(job.getPriority()).withParallelism(job.getParallelism()), jobActor);
             indexObjects = new ArrayList<>();
           }
@@ -191,7 +194,9 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
           innerPlugin = getNewPluginInstanceAndInitJobPluginInfo(plugin, job, modelClassToActOn, indexObjects.size(),
             jobActor);
           jobStateInfoActor.tell(Messages
-            .newPluginExecuteIsReady(innerPlugin, LiteRODAObjectFactory.transformIntoLiteWithCause(model, indexObjects))
+            .newPluginExecuteIsReady(innerPlugin,
+              JobsHelper.refuseNotAllowed(model, job, creator,
+                LiteRODAObjectFactory.transformIntoLiteWithCause(model, indexObjects)))
             .withJobPriority(job.getPriority()).withParallelism(job.getParallelism()), jobActor);
         }
       }
@@ -218,6 +223,7 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
       ActorRef jobStateInfoActor = getJobContextInformation(plugin);
       int blockSize = JobsHelper.getBlockSize(plugin);
       List<T> objects = JobsHelper.getObjectsFromUUID(model, index, objectClass, uuids);
+      User creator = JobsHelper.restrictedCreator(model, job);
       Iterator<T> iter = objects.iterator();
       Plugin<T> innerPlugin;
 
@@ -234,7 +240,9 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
         if (block.size() == blockSize) {
           innerPlugin = getNewPluginInstanceAndInitJobPluginInfo(plugin, job, objectClass, blockSize, jobActor);
           jobStateInfoActor.tell(Messages
-            .newPluginExecuteIsReady(innerPlugin, LiteRODAObjectFactory.transformIntoLiteWithCause(model, block))
+            .newPluginExecuteIsReady(innerPlugin,
+              JobsHelper.refuseNotAllowed(model, job, creator,
+                LiteRODAObjectFactory.transformIntoLiteWithCause(model, block)))
             .withParallelism(parallelism).withJobPriority(priority), jobActor);
           block = new ArrayList<>();
         }
@@ -244,7 +252,10 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
       if (!block.isEmpty()) {
         innerPlugin = getNewPluginInstanceAndInitJobPluginInfo(plugin, job, objectClass, block.size(), jobActor);
         jobStateInfoActor.tell(
-          Messages.newPluginExecuteIsReady(innerPlugin, LiteRODAObjectFactory.transformIntoLiteWithCause(model, block))
+          Messages
+            .newPluginExecuteIsReady(innerPlugin,
+              JobsHelper.refuseNotAllowed(model, job, creator,
+                LiteRODAObjectFactory.transformIntoLiteWithCause(model, block)))
             .withParallelism(job.getParallelism()).withJobPriority(job.getPriority()),
           jobActor);
       }
@@ -272,6 +283,7 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
 
     try (CloseableIterable<OptionalWithCause<LiteRODAObject>> objects = model.listLite(objectClass)) {
       Iterator<OptionalWithCause<LiteRODAObject>> iter = objects.iterator();
+      User creator = JobsHelper.restrictedCreator(model, job);
       Plugin<T> innerPlugin;
 
       JobParallelism parallelism = job.getParallelism();
@@ -286,7 +298,9 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
         if (block.size() == blockSize) {
           innerPlugin = getNewPluginInstanceAndInitJobPluginInfo(plugin, job, objectClass, blockSize, jobActor);
           jobStateInfoActor.tell(
-            Messages.newPluginExecuteIsReady(innerPlugin, block).withParallelism(parallelism).withJobPriority(priority),
+            Messages
+              .newPluginExecuteIsReady(innerPlugin, JobsHelper.refuseNotAllowed(model, job, creator, block))
+              .withParallelism(parallelism).withJobPriority(priority),
             jobActor);
           block = new ArrayList<>();
         }
@@ -302,7 +316,8 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
       if (!block.isEmpty()) {
         innerPlugin = getNewPluginInstanceAndInitJobPluginInfo(plugin, job, objectClass, block.size(), jobActor);
         jobStateInfoActor.tell(
-          Messages.newPluginExecuteIsReady(innerPlugin, block).withParallelism(parallelism).withJobPriority(priority),
+          Messages.newPluginExecuteIsReady(innerPlugin, JobsHelper.refuseNotAllowed(model, job, creator, block))
+            .withParallelism(parallelism).withJobPriority(priority),
           jobActor);
       }
 
@@ -326,6 +341,10 @@ public class PekkoEmbeddedPluginOrchestrator implements PluginOrchestrator {
 
       JobParallelism parallelism = job.getParallelism();
       JobPriority priority = job.getPriority();
+
+      if (Boolean.TRUE.equals(job.getRestricted())) {
+        throw new AuthorizationDeniedException("A job created by a restricted user must act on records");
+      }
 
       initJobPluginInfo(plugin, job, 0, jobActor);
       jobStateInfoActor.tell(

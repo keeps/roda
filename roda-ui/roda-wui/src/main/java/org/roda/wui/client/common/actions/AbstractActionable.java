@@ -203,7 +203,14 @@ public abstract class AbstractActionable<T extends IsIndexed> implements Actiona
   }
 
   public boolean hasPermissions(Action<T> action, Permissions permissions) {
+    if (startsPreservationActions(action)) {
+      return PermissionClientUtils.canCreateJob(permissions);
+    }
     return PermissionClientUtils.hasPermissions(action.getMethods(), permissions);
+  }
+
+  protected boolean startsPreservationActions(Action<T> action) {
+    return false;
   }
 
   public boolean hasAnyRoles() {

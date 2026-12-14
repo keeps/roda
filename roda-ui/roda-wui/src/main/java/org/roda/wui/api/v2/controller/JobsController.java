@@ -33,6 +33,7 @@ import org.roda.core.data.v2.index.IndexResult;
 import org.roda.core.data.v2.index.IsIndexed;
 import org.roda.core.data.v2.index.SuggestRequest;
 import org.roda.core.data.v2.index.select.SelectedItems;
+import org.roda.core.data.v2.ip.Permissions.PermissionType;
 import org.roda.core.data.v2.jobs.CreateJobRequest;
 import org.roda.core.data.v2.jobs.IndexedJob;
 import org.roda.core.data.v2.jobs.Job;
@@ -45,8 +46,11 @@ import org.roda.core.data.v2.jobs.PluginInfoRequest;
 import org.roda.core.data.v2.jobs.Report;
 import org.roda.core.data.v2.jobs.Reports;
 import org.roda.core.data.v2.log.LogEntryState;
+import org.roda.core.data.v2.user.User;
 import org.roda.core.model.ModelService;
 import org.roda.core.model.utils.UserUtility;
+import org.roda.core.plugins.orchestrate.JobsHelper;
+import org.roda.core.security.ObjectAccess;
 import org.roda.wui.api.v2.exceptions.RESTException;
 import org.roda.wui.api.v2.exceptions.model.ErrorResponseMessage;
 import org.roda.wui.api.v2.services.IndexService;
@@ -116,6 +120,7 @@ public class JobsController implements JobsRestService, Exportable {
     try {
       // check user permissions
       controllerAssistant.checkRoles(requestContext.getUser());
+      checkVisibleJob(requestContext.getUser(), jobId);
 
       // delegate
       return jobService.getJobFromModel(jobId);
@@ -156,7 +161,14 @@ public class JobsController implements JobsRestService, Exportable {
       // validate input and set missing information when possible
       jobService.validateAndSetJobInformation(requestContext.getUser(), job);
       // check user permissions
-      controllerAssistant.checkRoles(requestContext.getUser());
+      User user = requestContext.getUser();
+      if (JobsHelper.isRestricted(user)) {
+        controllerAssistant.checkRoles(user, JobsHelper.aliasOf(job.getPlugin()));
+        job.setRestricted(true);
+        job.setPermissions(JobsHelper.creatorPermissions(user));
+      } else {
+        controllerAssistant.checkRoles(user);
+      }
 
       return jobService.createJob(job, true);
     } catch (AuthorizationDeniedException e) {
@@ -333,13 +345,14 @@ public class JobsController implements JobsRestService, Exportable {
     try {
       // check user permissions
       controllerAssistant.checkRoles(requestContext.getUser());
+      checkVisibleJob(requestContext.getUser(), jobId);
       // delegate action to controller
       return jobService.getJobReportsFromIndexResult(requestContext.getUser(), jobId, justFailed, start, limit,
         new ArrayList<>());
     } catch (AuthorizationDeniedException e) {
       state = LogEntryState.UNAUTHORIZED;
       throw new RESTException(e);
-    } catch (GenericException | RequestNotValidException e) {
+    } catch (GenericException | RequestNotValidException | NotFoundException e) {
       state = LogEntryState.FAILURE;
       throw new RESTException(e);
     } finally {
@@ -391,13 +404,14 @@ public class JobsController implements JobsRestService, Exportable {
     try {
       // check permissions
       controllerAssistant.checkRoles(requestContext.getUser());
+      checkVisibleJob(requestContext.getUser(), id);
 
       StreamResponse streamResponse = jobService.retrieveJobAttachment(id, attachmentId);
       return ApiUtils.okResponse(streamResponse, webRequest);
     } catch (AuthorizationDeniedException e) {
       state = LogEntryState.UNAUTHORIZED;
       throw new RESTException(e);
-    } catch (NotFoundException | GenericException e) {
+    } catch (NotFoundException | GenericException | RequestNotValidException e) {
       state = LogEntryState.FAILURE;
       throw new RESTException(e);
     } finally {
@@ -414,7 +428,20 @@ public class JobsController implements JobsRestService, Exportable {
 
   @Override
   public IndexedJob findByUuid(String uuid, String localeString) {
-    return indexService.retrieve(IndexedJob.class, uuid, new ArrayList<>());
+    IndexedJob job = indexService.retrieve(IndexedJob.class, uuid, new ArrayList<>());
+    try {
+      checkVisibleJob(RequestUtils.parseHTTPRequest(request).getUser(), uuid);
+    } catch (RODAException e) {
+      throw new RESTException(e);
+    }
+    return job;
+  }
+
+  private void checkVisibleJob(User user, String jobId)
+    throws AuthorizationDeniedException, RequestNotValidException, GenericException, NotFoundException {
+    if (JobsHelper.isRestricted(user)) {
+      ObjectAccess.check(user, RodaCoreFactory.getModelService().retrieveJob(jobId), PermissionType.READ);
+    }
   }
 
   @Override

@@ -10,6 +10,7 @@ package org.roda.wui.api.v2.controller;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.roda.core.RodaCoreFactory;
@@ -31,7 +32,9 @@ import org.roda.core.data.v2.properties.ObjectClassFields;
 import org.roda.core.data.v2.properties.ReindexPluginObject;
 import org.roda.core.data.v2.properties.ReindexPluginObjects;
 import org.roda.core.data.v2.properties.SharedProperties;
+import org.roda.core.data.v2.user.User;
 import org.roda.core.plugins.PluginHelper;
+import org.roda.core.plugins.orchestrate.JobsHelper;
 import org.roda.wui.api.v2.exceptions.RESTException;
 import org.roda.wui.api.v2.services.ConfigurationsService;
 import org.roda.wui.client.browse.Viewers;
@@ -141,12 +144,21 @@ public class ConfigurationController implements ConfigurationRestService {
     LogEntryState state = LogEntryState.SUCCESS;
 
     try {
-      controllerAssistant.checkRoles(requestContext.getUser());
+      User user = requestContext.getUser();
+      Set<String> allowedPlugins = null;
+      if (JobsHelper.isRestricted(user)) {
+        allowedPlugins = JobsHelper.pluginsOf(user);
+      } else {
+        controllerAssistant.checkRoles(user);
+      }
 
       PluginInfoList originalList = RodaCoreFactory.getPluginManager().getPluginsInfo(types, removeNotListable);
       List<PluginInfo> translatedPlugins = new ArrayList<>();
 
       for (PluginInfo originalPlugin : originalList.getPluginInfoList()) {
+        if (allowedPlugins != null && !allowedPlugins.contains(originalPlugin.getId())) {
+          continue;
+        }
         PluginInfo clonedPlugin = configurationsService.translatePlugin(originalPlugin, localeString);
         clonedPlugin.setParameters(configurationsService.translatePluginParameters(originalPlugin, localeString));
         translatedPlugins.add(clonedPlugin);

@@ -226,6 +226,16 @@ public class ConfigurationManager {
     return values != null ? values : defaultValue;
   }
 
+  public static List<String> getKeysStartingWith(String prefix) {
+    List<String> keys = new ArrayList<>();
+    for (String key : getConfigurationProperties().keySet()) {
+      if (key.startsWith(prefix)) {
+        keys.add(key);
+      }
+    }
+    return keys;
+  }
+
   private static String getConfigurationKey(String... keyParts) {
     StringBuilder sb = new StringBuilder();
     for (String part : keyParts) {

@@ -557,6 +557,11 @@ public class FileSearchWrapperActions extends AbstractActionable<IndexedFile> {
   }
 
   // MANAGEMENT
+  @Override
+  protected boolean startsPreservationActions(Action<IndexedFile> action) {
+    return FileSearchWrapperAction.NEW_PROCESS.equals(action);
+  }
+
   public enum FileSearchWrapperAction implements Action<IndexedFile> {
     MOVE(RodaConstants.PERMISSION_METHOD_MOVE_FILES), REMOVE(RodaConstants.PERMISSION_METHOD_DELETE_FILE),
     UPLOAD_FILES(RodaConstants.PERMISSION_METHOD_CREATE_FILE),

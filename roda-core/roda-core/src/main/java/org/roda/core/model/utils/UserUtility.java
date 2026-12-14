@@ -145,13 +145,18 @@ public class UserUtility {
 
   public static void checkRoles(final User user, final Class<?> invokingMethodInnerClass)
     throws AuthorizationDeniedException {
-    checkRoles(user, invokingMethodInnerClass, null);
+    checkRoles(user, invokingMethodInnerClass, (String) null);
   }
 
   public static void checkRoles(final User user, final Class<?> invokingMethodInnerClass, final Class<?> classToReturn)
     throws AuthorizationDeniedException {
+    checkRoles(user, invokingMethodInnerClass, classToReturn == null ? null : classToReturn.getSimpleName());
+  }
+
+  public static void checkRoles(final User user, final Class<?> invokingMethodInnerClass, final String qualifier)
+    throws AuthorizationDeniedException {
     final Method method = invokingMethodInnerClass.getEnclosingMethod();
-    final String classParam = (classToReturn == null) ? "" : "(" + classToReturn.getSimpleName() + ")";
+    final String classParam = (qualifier == null) ? "" : "(" + qualifier + ")";
     final String configKey = String.format("core.roles.%s.%s%s", method.getDeclaringClass().getName(), method.getName(),
       classParam);
     if (RodaCoreFactory.getRodaConfiguration().containsKey(configKey)) {

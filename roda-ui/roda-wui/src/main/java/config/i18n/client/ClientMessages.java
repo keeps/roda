@@ -2870,4 +2870,22 @@ public interface ClientMessages extends Messages {
   String availableActionsTabLabel();
 
   String noPluginsFoundMatchingYourCriteria();
+
+  String preservationActionsTab();
+
+  String preservationActionsEmpty();
+
+  String preservationActionsNoneToAdd();
+
+  String preservationActionFromGroups(String groups);
+
+  String addPreservationActionsTitle();
+
+  String preservationActionsAdded();
+
+  String removePreservationActionTitle();
+
+  String removePreservationActionMessage(String action);
+
+  String preservationActionRemoved();
 }

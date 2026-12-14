@@ -484,6 +484,11 @@ public class RepresentationToolbarActions extends AbstractActionable<IndexedRepr
     return representationActionableBundle;
   }
 
+  @Override
+  protected boolean startsPreservationActions(Action<IndexedRepresentation> action) {
+    return RepresentationAction.NEW_PROCESS.equals(action);
+  }
+
   public enum RepresentationAction implements Action<IndexedRepresentation> {
     NEW(RodaConstants.PERMISSION_METHOD_CREATE_REPRESENTATION), DOWNLOAD(),
     CHANGE_TYPE(RodaConstants.PERMISSION_METHOD_CHANGE_REPRESENTATION_TYPE),

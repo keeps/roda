@@ -1760,7 +1760,9 @@ public final class PluginHelper {
       String failureMessage = "";
       Optional<LiteRODAObject> optionalLite = lite.getLite();
 
-      if (optionalLite.isPresent() && StringUtils.isNotBlank(optionalLite.get().getInfo())) {
+      if (lite.isRefused()) {
+        failureMessage = "Lite object has an error: [" + lite.getExceptionClass() + "] " + lite.getExceptionMessage();
+      } else if (optionalLite.isPresent() && StringUtils.isNotBlank(optionalLite.get().getInfo())) {
         boolean objectMatchPluginKnownObjectsClass = false;
 
         String liteString = optionalLite.get().getInfo();
@@ -1797,7 +1799,9 @@ public final class PluginHelper {
         failureMessage = "Lite object has an error: [" + lite.getExceptionClass() + "] " + lite.getExceptionMessage();
       }
 
-      reportFailureTransformingLiteInObject(model, plugin, report, pluginInfo, job, lite, failureMessage, optionalLite);
+     ModelService reportModel = lite.isRefused() ? RodaCoreFactory.getModelService() : model;
+      reportFailureTransformingLiteInObject(reportModel, plugin, report, pluginInfo, job, lite, failureMessage,
+        optionalLite);
     }
 
     if (autoLocking) {

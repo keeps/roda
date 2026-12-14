@@ -97,6 +97,7 @@ import org.roda.core.storage.utils.RODAInstanceUtils;
 import org.roda.core.transaction.RODATransactionException;
 import org.roda.core.transaction.TransactionLogService;
 import org.roda.core.transaction.TransactionModelRollbackHandler;
+import org.roda.core.transaction.TransactionPermissionGuard;
 import org.roda.core.transaction.TransactionalModelOperationRegistry;
 import org.roda.core.util.IdUtils;
 import org.slf4j.Logger;
@@ -121,6 +122,11 @@ public class DefaultTransactionalModelService implements TransactionalModelServi
     this.transactionLogService = transactionLogService;
     this.operationRegistry = new TransactionalModelOperationRegistry(transaction, transactionLogService,
       mainModelService);
+  }
+
+  @Override
+  public void setPermissionGuard(TransactionPermissionGuard permissionGuard) {
+    operationRegistry.setPermissionGuard(permissionGuard);
   }
 
   private ModelService getModelService() {
