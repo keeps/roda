@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
-import com.google.gwt.user.client.ui.InlineHTML;
-import com.google.gwt.user.client.ui.Panel;
 import org.roda.core.data.common.RodaConstants;
 import org.roda.core.data.utils.RepresentationInformationUtils;
 import org.roda.core.data.v2.ip.AIP;
@@ -44,7 +42,6 @@ import org.roda.wui.client.services.Services;
 import org.roda.wui.common.client.ClientLogger;
 import org.roda.wui.common.client.tools.DescriptionLevelUtils;
 import org.roda.wui.common.client.tools.StringUtils;
-
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.dom.client.Document;
 import com.google.gwt.event.dom.client.ChangeEvent;
@@ -61,12 +58,13 @@ import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.HTMLPanel;
 import com.google.gwt.user.client.ui.HorizontalPanel;
+import com.google.gwt.user.client.ui.InlineHTML;
 import com.google.gwt.user.client.ui.IntegerBox;
 import com.google.gwt.user.client.ui.Label;
 import com.google.gwt.user.client.ui.ListBox;
+import com.google.gwt.user.client.ui.Panel;
 import com.google.gwt.user.client.ui.RadioButton;
 import com.google.gwt.user.client.ui.TextBox;
-
 import config.i18n.client.ClientMessages;
 
 public class PluginParameterPanel extends Composite {
@@ -87,6 +85,8 @@ public class PluginParameterPanel extends Composite {
   private String profile;
   private String aipTitle;
   private boolean conversionPanel = false;
+  private IntegerBox integerBox;
+  private Label integerErrorLabel;
 
   public PluginParameterPanel(PluginParameter parameter, String pluginId) {
     super();
@@ -681,19 +681,47 @@ public class PluginParameterPanel extends Composite {
   private void createIntegerLayout() {
     Label parameterName = new Label(parameter.getName());
     parameterName.addStyleName(FORM_LABEL);
-    IntegerBox parameterBox = new IntegerBox();
+    integerBox = new IntegerBox();
     if (parameter.getDefaultValue() != null) {
-      parameterBox.setText(parameter.getDefaultValue());
+      integerBox.setText(parameter.getDefaultValue());
       value = parameter.getDefaultValue();
     }
 
-    parameterBox.setTitle("parameter box");
-    parameterBox.addStyleName(FORM_TEXTBOX);
-    parameterBox.addChangeHandler(event -> value = ((IntegerBox) event.getSource()).getValue().toString());
+    integerBox.setTitle("parameter box");
+    integerBox.addStyleName(FORM_TEXTBOX);
+    integerBox.addChangeHandler(event -> validateInteger());
+
+    integerErrorLabel = new Label(messages.numberIsRequired());
+    integerErrorLabel.addStyleName("form-label-error");
+    integerErrorLabel.setVisible(false);
 
     layout.add(parameterName);
-    layout.add(parameterBox);
+    layout.add(integerBox);
+    layout.add(integerErrorLabel);
     addHelp();
+  }
+
+  private boolean validateInteger() {
+    boolean valid;
+    if (StringUtils.isBlank(integerBox.getText())) {
+      value = parameter.getDefaultValue();
+      valid = value != null || !parameter.isMandatory();
+    } else {
+      Integer parsed = integerBox.getValue();
+      valid = parsed != null;
+      value = valid ? parsed.toString() : null;
+    }
+    integerErrorLabel.setVisible(!valid);
+    if (valid) {
+      integerBox.removeStyleName("isWrong");
+    } else {
+      integerBox.addStyleName("isWrong");
+    }
+    return valid;
+  }
+
+  public boolean isValid() {
+    return integerBox == null || validateInteger();
   }
 
   private void createStringLayout(PluginParameter parameter) {

@@ -14,10 +14,16 @@ import com.google.gwt.user.client.ui.Composite;
 import com.google.gwt.user.client.ui.Widget;
 import org.roda.core.data.v2.jobs.PluginInfo;
 import org.roda.core.data.v2.jobs.PluginInfoList;
+import org.roda.core.data.v2.jobs.PluginParameter;
 import org.roda.wui.client.browse.tabs.JobPluginActionsTab;
+import org.roda.wui.common.client.widgets.Toast;
 
+import config.i18n.client.ClientMessages;
+
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * @author Miguel Guimarães <mguimaraes@keep.pt>
@@ -26,6 +32,7 @@ import java.util.function.Consumer;
 public class CreateJobPluginSelection extends Composite {
 
   private static final MyUiBinder uiBinder = GWT.create(MyUiBinder.class);
+  private static final ClientMessages messages = GWT.create(ClientMessages.class);
 
   @UiField
   JobPluginActionsTab tabs;
@@ -48,6 +55,18 @@ public class CreateJobPluginSelection extends Composite {
 
   public Map<String, String> getPluginParameters() {
     return tabs.getPluginParameters();
+  }
+
+  public boolean validatePluginParameters() {
+    List<PluginParameter> invalid = tabs.getInvalidPluginParameters();
+    if (invalid.isEmpty()) {
+      return true;
+    }
+
+    List<String> names = invalid.stream().map(PluginParameter::getName).collect(Collectors.toList());
+    Toast.showError(messages.processNewInvalidParametersDialogTitle(),
+      messages.processNewInvalidParametersDialogMessage(names));
+    return false;
   }
 
   public void setOnPluginSelected(Consumer<PluginInfo> handler) {

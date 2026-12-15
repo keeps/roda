@@ -79,6 +79,11 @@ public class CreateJobToolbarActionable extends AbstractActionable<IndexedJob> {
   @Override
   public void act(Action<IndexedJob> action, AsyncCallback<ActionImpact> callback) {
     if (CreateJobAction.OBTAIN_COMMAND.equals(action)) {
+      if (!dataProvider.validatePluginParameters()) {
+        callback.onSuccess(ActionImpact.NONE);
+        return;
+      }
+
       SelectedItems<? extends IsRODAObject> selected = dataProvider.getSelectedItems();
       if (Void.class.getName().equals(dataProvider.getSelectedItems().getSelectedClass())) {
           selected = new SelectedItemsNone<>();

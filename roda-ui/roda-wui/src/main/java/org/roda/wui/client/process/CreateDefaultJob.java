@@ -94,6 +94,11 @@ public class CreateDefaultJob extends Composite {
       }
 
       @Override
+      public boolean validatePluginParameters() {
+        return pluginSelectionWidget.validatePluginParameters();
+      }
+
+      @Override
       public SelectedItems<? extends IsRODAObject> getSelectedItems() {
         return jobInformationWidget.getSelectedItems();
       }
@@ -142,6 +147,10 @@ public class CreateDefaultJob extends Composite {
     content.add(pluginSelectionWidget);
 
     pluginSelectionWidget.setOnStartJobCallback(() -> {
+      if (!pluginSelectionWidget.validatePluginParameters()) {
+        return;
+      }
+
       String jobName = jobInformationWidget.getJobName();
       SelectedItems<? extends IsRODAObject> selectedItems = jobInformationWidget.getSelectedItems();
 

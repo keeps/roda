@@ -575,6 +575,10 @@ public interface ClientMessages extends Messages {
 
   String processNewMissingMandatoryInfoDialogMessage(List<String> missingPluginNames);
 
+  String processNewInvalidParametersDialogTitle();
+
+  String processNewInvalidParametersDialogMessage(List<String> invalidParameterNames);
+
   String showPluginCategories(@Select String category);
 
   /************* Ingest process show ****************/
