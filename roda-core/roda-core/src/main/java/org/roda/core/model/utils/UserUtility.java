@@ -49,10 +49,13 @@ import org.springframework.web.context.request.WebRequest;
 import com.google.common.collect.Sets;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 public class UserUtility {
   private static final Logger LOGGER = LoggerFactory.getLogger(UserUtility.class);
   private static final String RODA_USER = "RODA_USER";
+  /** Request attribute holding a user authenticated for the current request only. */
+  private static final String RODA_REQUEST_USER = "RODA_REQUEST_USER";
   private static final String REGISTER_ACTIVE_PROPERTY = "ui.register.active";
   private static final String REGISTER_DEFAULT_GROUPS = "ui.register.defaultGroups";
   private static final String REGISTER_DEFAULT_ROLES = "ui.register.defaultRoles";
@@ -73,7 +76,8 @@ public class UserUtility {
   }
 
   public static boolean isUserInSession(final HttpServletRequest request) {
-    User user = (User) request.getSession().getAttribute(UserUtility.RODA_USER);
+    HttpSession session = request.getSession(false);
+    User user = session != null ? (User) session.getAttribute(UserUtility.RODA_USER) : null;
     return user != null && !user.isGuest();
   }
 
@@ -86,6 +90,9 @@ public class UserUtility {
   }
 
   public static User getUser(final HttpServletRequest request, final boolean returnGuestIfNoUserInSession) {
+    if (request.getAttribute(RODA_REQUEST_USER) instanceof User requestUser) {
+      return requestUser;
+    }
     User user = (User) request.getSession().getAttribute(RODA_USER);
     if (user == null) {
       if (returnGuestIfNoUserInSession) {
@@ -107,6 +114,16 @@ public class UserUtility {
   public static void setUser(final HttpServletRequest request, final User user) {
     user.setIpAddress(request.getRemoteAddr());
     request.getSession(true).setAttribute(RODA_USER, user);
+  }
+
+  /**
+   * Sets the user for the current request only, without storing it in the
+   * session. Used for bearer credentials, which must be authenticated on every
+   * request so that revoking or regenerating them takes effect immediately.
+   */
+  public static void setRequestUser(final HttpServletRequest request, final User user) {
+    user.setIpAddress(request.getRemoteAddr());
+    request.setAttribute(RODA_REQUEST_USER, user);
   }
 
   public static void removeUserFromSession(final HttpServletRequest request,

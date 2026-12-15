@@ -18,7 +18,6 @@ import org.roda.core.data.exceptions.GenericException;
 import org.roda.core.data.v2.common.Pair;
 import org.roda.core.data.v2.user.User;
 import org.roda.core.model.utils.UserUtility;
-import org.roda.core.security.BearerTokenAuthenticator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -64,27 +63,29 @@ public class InternalApiAuthFilter implements Filter {
     final HttpServletRequest request = (HttpServletRequest) servletRequest;
     final HttpServletResponse response = (HttpServletResponse) servletResponse;
 
-    if (!isRequestUrlExcluded(request) && !UserUtility.isUserInSession(request)) {
-      // No user yet
-      try {
-        // try bearer auth
-        User bearerAuthUser = getBearerAuthUser(request);
-        if (bearerAuthUser != null) {
-          UserUtility.setUser(request, bearerAuthUser);
-        } else {
-          // try basic auth
-          UserUtility.setUser(request, getBasicAuthUser(request));
-        }
-        chain.doFilter(servletRequest, servletResponse);
-      } catch (final AuthenticationDeniedException | GenericException e) {
-        if (LOGGER.isDebugEnabled()) {
-          LOGGER.debug(e.getMessage(), e);
-        }
-        response.setHeader(RodaConstants.HTTP_HEADERS_WWW_AUTHENTICATE, "Basic realm=\"" + realm + "\"");
-        response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
-      }
-    } else {
+    if (isRequestUrlExcluded(request)) {
       chain.doFilter(servletRequest, servletResponse);
+      return;
+    }
+
+    try {
+      // a bearer credential is authenticated on every request, even when there
+      // is a user in session, and is never stored in the session: revoking or
+      // regenerating it must take effect immediately
+      User bearerAuthUser = getBearerAuthUser(request);
+      if (bearerAuthUser != null) {
+        UserUtility.setRequestUser(request, bearerAuthUser);
+      } else if (!UserUtility.isUserInSession(request)) {
+        // No user yet, try basic auth
+        UserUtility.setUser(request, getBasicAuthUser(request));
+      }
+      chain.doFilter(servletRequest, servletResponse);
+    } catch (final AuthenticationDeniedException | GenericException e) {
+      if (LOGGER.isDebugEnabled()) {
+        LOGGER.debug(e.getMessage(), e);
+      }
+      response.setHeader(RodaConstants.HTTP_HEADERS_WWW_AUTHENTICATE, "Basic realm=\"" + realm + "\"");
+      response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
     }
 
   }
@@ -102,11 +103,7 @@ public class InternalApiAuthFilter implements Filter {
    */
   private User getBearerAuthUser(final HttpServletRequest request)
     throws AuthenticationDeniedException, GenericException {
-    String token = new BearerAuthRequestWrapper(request).getBearerToken();
-    if (token != null) {
-      return BearerTokenAuthenticator.authenticate(token);
-    }
-    return null;
+    return new BearerAuthRequestWrapper(request).authenticateBearer();
   }
 
   /**
