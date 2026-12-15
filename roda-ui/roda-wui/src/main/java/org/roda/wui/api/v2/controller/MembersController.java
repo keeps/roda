@@ -77,6 +77,7 @@ import org.roda.wui.client.services.MembersRestService;
 import org.roda.wui.common.ControllerAssistant;
 import org.roda.wui.common.model.RequestContext;
 import org.roda.wui.common.utils.RequestUtils;
+import org.roda.wui.filter.BearerAuthRequestWrapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -448,10 +449,11 @@ public class MembersController implements MembersRestService, Exportable {
           throw new AuthorizationDeniedException("Access key is not active");
         }
         AccessToken accessToken = new AccessToken();
-        Date expirationDate = new Date(new Date().getTime() + RodaCoreFactory.getAccessTokenValidity());
+        Date expirationDate = AccessKeyUtils.accessTokenExpirationDate(retAccessKey,
+          RodaCoreFactory.getAccessTokenValidity());
         accessToken.setToken(
-          JwtUtils.generateAccessToken(user.getId(), expirationDate, retAccessKey.getId(), retAccessKey.getClaims()));
-        accessToken.setExpiresIn(RodaCoreFactory.getAccessTokenValidity());
+          JwtUtils.generateAccessToken(user.getId(), expirationDate, retAccessKey, retAccessKey.getClaims()));
+        accessToken.setExpiresIn(Math.max(0, expirationDate.getTime() - System.currentTimeMillis()));
         retAccessKey.setLastUsageDate(new Date());
         RodaCoreFactory.getModelService().updateAccessKeyLastUsageDate(retAccessKey);
         return accessToken;
@@ -869,6 +871,7 @@ public class MembersController implements MembersRestService, Exportable {
 
     try {
       // check user permissions
+      checkNotBearerAuthenticated();
       controllerAssistant.checkRoles(requestContext.getUser());
       // delegate
       return membersService.updateMyUser(requestContext.getUser(), userOperations.getUser(),
@@ -1082,10 +1085,22 @@ public class MembersController implements MembersRestService, Exportable {
     return user != null && !user.isGuest() && userId != null && userId.equals(user.getId());
   }
 
-  private static void checkAccessKeyManagementRoles(ControllerAssistant controllerAssistant, User user, String owner)
+  private void checkAccessKeyManagementRoles(ControllerAssistant controllerAssistant, User user, String owner)
     throws AuthorizationDeniedException {
+    checkNotBearerAuthenticated();
     if (!isRequestingUser(user, owner) || !canManageOwnAccessKeys(user)) {
       controllerAssistant.checkRoles(user);
+    }
+  }
+
+  /**
+   * Credentials (access keys) and the user's own account can only be managed
+   * with a session or basic authentication: a leaked access token must not be
+   * enough to create long-lived credentials or to lock the owner out.
+   */
+  private void checkNotBearerAuthenticated() throws AuthorizationDeniedException {
+    if (new BearerAuthRequestWrapper(request).getBearerToken() != null) {
+      throw new AuthorizationDeniedException("This operation is not allowed with a bearer credential");
     }
   }
 

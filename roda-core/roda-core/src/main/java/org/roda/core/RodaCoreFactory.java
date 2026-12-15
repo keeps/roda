@@ -17,11 +17,20 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -61,6 +70,7 @@ import org.apache.solr.common.cloud.Slice;
 import org.apache.solr.common.cloud.SolrZkClient;
 import org.apache.solr.common.cloud.ZkStateReader;
 import org.apache.zookeeper.KeeperException;
+import org.roda.core.common.JwtUtils;
 import org.roda.core.common.MarketUtils;
 import org.roda.core.common.Messages;
 import org.roda.core.common.PremisV3Utils;
@@ -1346,13 +1356,105 @@ public class RodaCoreFactory {
     }
   }
 
-  private static void instantiateAccessTokens() {
-    apiSecretKey = getProperty(RodaConstants.API_SECRET_KEY_PROPERTY, RodaConstants.DEFAULT_API_SECRET_KEY);
+  /**
+   * Loads the API secret generated for this installation, creating a random one
+   * (and persisting it in the data folder) if it does not exist yet. Used when
+   * no secret was configured, so that the publicly known default is never used
+   * to sign tokens.
+   */
+  private static String loadOrCreateApiSecret() {
+    Path secretPath = getDataPath().resolve(RodaConstants.API_SECRET_KEY_FILE);
+    try {
+      if (!Files.exists(secretPath)) {
+        String secret = generateApiSecret();
+        Files.createDirectories(secretPath.getParent());
+        if (createApiSecretFile(secretPath, secret)) {
+          LOGGER.warn("No API secret configured ({}). A random one was generated and stored in {}. "
+            + "Set it explicitly (RODA_DISTRIBUTED_API_SECRET) when running more than one RODA node.",
+            RodaConstants.API_SECRET_KEY_PROPERTY, secretPath);
+          return secret;
+        }
+        // otherwise another process has just created it: use that one
+      }
 
-    if (apiSecretKey.equals(RodaConstants.DEFAULT_API_SECRET_KEY)) {
-      LOGGER.warn("It is HIGHLY recommend to change the default JWT secret key. \n"
-        + "In order to do that please set the following environment variable with your secret key: RODA_DISTRIBUTED_API_SECRET");
+      String secret = Files.readString(secretPath, StandardCharsets.UTF_8).trim();
+      if (!JwtUtils.isStrongSecret(secret)) {
+        throw new IOException("the API secret it contains is too short; fix or delete it");
+      }
+      return secret;
+    } catch (IOException e) {
+      // do not fall back to the public default: use a secret valid for this process only
+      LOGGER.error("Could not read/write the API secret file {}. Using a temporary secret: tokens will be "
+        + "invalidated on restart", secretPath, e);
+      return generateApiSecret();
     }
+  }
+
+  private static String generateApiSecret() {
+    byte[] randomBytes = new byte[32];
+    new SecureRandom().nextBytes(randomBytes);
+    return Base64.getEncoder().encodeToString(randomBytes);
+  }
+
+  /**
+   * Creates the API secret file, readable only by its owner from the moment it
+   * exists.
+   *
+   * @return false if the file already exists.
+   */
+  private static boolean createApiSecretFile(Path secretPath, String secret) throws IOException {
+    Set<OpenOption> options = Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+    SeekableByteChannel channel;
+    try {
+      try {
+        channel = Files.newByteChannel(secretPath, options,
+          PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+      } catch (UnsupportedOperationException e) {
+        LOGGER.warn("Could not restrict the permissions of {}: not a POSIX file system", secretPath);
+        channel = Files.newByteChannel(secretPath, options);
+      }
+    } catch (FileAlreadyExistsException e) {
+      return false;
+    }
+    try (SeekableByteChannel out = channel) {
+      ByteBuffer content = ByteBuffer.wrap(secret.getBytes(StandardCharsets.UTF_8));
+      while (content.hasRemaining()) {
+        out.write(content);
+      }
+    } catch (IOException e) {
+      // do not leave an incomplete secret behind
+      Files.deleteIfExists(secretPath);
+      throw e;
+    }
+    return true;
+  }
+
+  /**
+   * Validates the configured API secret, so that RODA does not start with a
+   * secret that cannot sign tokens. Called before the application starts.
+   *
+   * @throws IllegalStateException
+   *           if the configured API secret is too short.
+   */
+  public static void validateConfiguredApiSecret() {
+    getConfiguredApiSecret();
+  }
+
+  /**
+   * @return the configured API secret, or null if none is configured.
+   * @throws IllegalStateException
+   *           if the configured API secret is too short.
+   */
+  private static String getConfiguredApiSecret() {
+    return JwtUtils.validateConfiguredSecret(getProperty(RodaConstants.API_SECRET_KEY_PROPERTY, null));
+  }
+
+  private static void instantiateAccessTokens() {
+    // a configured secret that is too short is never ignored: it fails here
+    String configuredApiSecret = getConfiguredApiSecret();
+    // otherwise, when none is configured (or it is the public default, which
+    // would let anyone forge tokens), a generated one is used
+    apiSecretKey = configuredApiSecret != null ? configuredApiSecret : loadOrCreateApiSecret();
 
     accessKeyValidity = RodaCoreFactory.getRodaConfiguration().getLong(RodaConstants.ACCESS_KEY_VALIDITY,
       RodaConstants.DEFAULT_ACCESS_KEY_VALIDITY);
