@@ -20,7 +20,6 @@ import org.roda.core.data.exceptions.RODAException;
 import org.roda.core.data.v2.common.Pair;
 import org.roda.core.data.v2.user.User;
 import org.roda.core.model.utils.UserUtility;
-import org.roda.core.security.BearerTokenAuthenticator;
 import org.roda.wui.api.v2.controller.MembersController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -86,10 +85,10 @@ public class CasApiAuthFilter implements Filter {
     }
 
     // try bearer token auth
-    final String token = new BearerAuthRequestWrapper(request).getBearerToken();
-    if (token != null) {
+    final BearerAuthRequestWrapper bearerRequest = new BearerAuthRequestWrapper(request);
+    if (bearerRequest.getBearerToken() != null) {
       try {
-        doFilterWithToken(request, response, filterChain, token);
+        doFilterWithToken(request, response, filterChain, bearerRequest);
       } catch (NotFoundException | AuthenticationDeniedException e) {
         LOGGER.error("Error authenticating bearer token: {}", e.getMessage(), e);
         response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Error authenticating user");
@@ -147,13 +146,14 @@ public class CasApiAuthFilter implements Filter {
   }
 
   private void doFilterWithToken(final HttpServletRequest request, final HttpServletResponse response,
-    final FilterChain filterChain, final String token)
+    final FilterChain filterChain, final BearerAuthRequestWrapper bearerRequest)
     throws GenericException, IOException, ServletException, AuthenticationDeniedException, NotFoundException {
 
-    User user = BearerTokenAuthenticator.authenticate(token);
+    User user = bearerRequest.authenticateBearer();
     // check if user is internal
     if (UserUtility.getLdapUtility().isInternal(user.getName())) {
-      UserUtility.setUser(request, user);
+      // for this request only: a bearer credential is never stored in the session
+      UserUtility.setRequestUser(request, user);
     }
 
     filterChain.doFilter(request, response);

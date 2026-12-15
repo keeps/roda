@@ -113,8 +113,9 @@ public abstract class AbstractApiTest {
       return ADMIN_USER.equals(name);
     });
 
-    // Create an access key via basic auth, then use the returned key as bearer token
-    // for all subsequent requests in the test suite.
+    // Create an access key via basic auth and exchange it for an access token, the
+    // bearer credential used for all subsequent requests in the test suite (the
+    // access key itself is only accepted by the exchange endpoint).
     LOGGER.info("Creating access token for test suite...");
     long expirationTimeMs = System.currentTimeMillis() + (365 * 24 * 60 * 60 * 1000L); // 1 year from now
     String accessKey = given().auth().preemptive().basic(ADMIN_USER, ADMIN_PASSWORD)
@@ -128,9 +129,12 @@ public abstract class AbstractApiTest {
       .extract()
       .path("key");
 
+    String accessToken = given().contentType("application/json").accept("application/json").body(accessKey)
+      .when().post("/members/token").then().statusCode(200).extract().path("token");
+
     LOGGER.info("Access token created; switching to bearer authentication for all tests");
     RestAssured.requestSpecification = new RequestSpecBuilder()
-      .addHeader("Authorization", "Bearer " + accessKey)
+      .addHeader("Authorization", "Bearer " + accessToken)
       .build();
 
   }
