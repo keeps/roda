@@ -49,7 +49,7 @@ public class JobList extends AsyncTableCell<IndexedJob> {
 
   private static final ClientMessages messages = GWT.create(ClientMessages.class);
 
-  private TooltipTextColumn<IndexedJob> nameColumn;
+  private Column<IndexedJob, String> nameColumn;
   private TextColumn<IndexedJob> usernameColumn;
   private Column<IndexedJob, Date> startDateColumn;
   private TextColumn<IndexedJob> durationColumn;
@@ -204,6 +204,8 @@ public class JobList extends AsyncTableCell<IndexedJob> {
       }
     };
 
+    nameColumn = withHighlighting(nameColumn,
+      Arrays.asList(RodaConstants.JOB_NAME + RodaConstants.INDEX_SEARCH_SUFFIX));
     nameColumn.setSortable(true);
     usernameColumn.setSortable(true);
     startDateColumn.setSortable(true);

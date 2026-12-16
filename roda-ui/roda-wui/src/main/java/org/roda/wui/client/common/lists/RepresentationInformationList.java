@@ -83,6 +83,7 @@ public class RepresentationInformationList extends AsyncTableCell<Representation
       }
     };
 
+    nameColumn = withHighlighting(nameColumn, Arrays.asList(RodaConstants.REPRESENTATION_INFORMATION_NAME));
     nameColumn.setSortable(true);
 
     addColumn(nameColumn, messages.representationInformationName(), false, false);

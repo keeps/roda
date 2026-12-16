@@ -36,7 +36,7 @@ public class DIPList extends AsyncTableCell<IndexedDIP> {
 
   private static final ClientMessages messages = GWT.create(ClientMessages.class);
 
-  private TextColumn<IndexedDIP> titleColumn;
+  private Column<IndexedDIP, String> titleColumn;
   private Column<IndexedDIP, Date> dateCreated;
   private Column<IndexedDIP, Date> lastModified;
 
@@ -77,6 +77,7 @@ public class DIPList extends AsyncTableCell<IndexedDIP> {
       }
     };
 
+    titleColumn = withHighlighting(titleColumn, Arrays.asList(RodaConstants.DIP_TITLE));
     titleColumn.setSortable(true);
     dateCreated.setSortable(true);
     lastModified.setSortable(true);

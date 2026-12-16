@@ -34,6 +34,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import javax.xml.parsers.ParserConfigurationException;
@@ -65,6 +66,7 @@ import org.apache.solr.common.params.SolrParams;
 import org.roda.core.RodaCoreFactory;
 import org.roda.core.common.MetadataFileUtils;
 import org.roda.core.common.RodaUtils;
+import org.roda.core.config.ConfigurationManager;
 import org.roda.core.data.common.RodaConstants;
 import org.roda.core.data.common.RodaConstants.DateGranularity;
 import org.roda.core.data.exceptions.AuthorizationDeniedException;
@@ -101,6 +103,7 @@ import org.roda.core.data.v2.index.filter.BasicSearchFilterParameter;
 import org.roda.core.data.v2.index.filter.ChildOfFilterParameter;
 import org.roda.core.data.v2.index.filter.DateIntervalFilterParameter;
 import org.roda.core.data.v2.index.filter.DateRangeFilterParameter;
+import org.roda.core.data.v2.index.filter.EDismaxSimpleQueryFilterParameter;
 import org.roda.core.data.v2.index.filter.EmptyKeyFilterParameter;
 import org.roda.core.data.v2.index.filter.Filter;
 import org.roda.core.data.v2.index.filter.FilterParameter;
@@ -385,6 +388,30 @@ public class SolrUtils {
 
     if (findRequest.getCollapse() != null) {
       query.addFilterQuery(parseCollapse(findRequest.getCollapse()));
+    }
+
+    if (findRequest.isHighlighting() && containsEDismaxParameter(findRequest.getFilter())) {
+      query.setParam("hl", true);
+
+      query.setParam("hl.fl",
+        (findRequest.getHighlightedFields() != null) ? String.join(" ", findRequest.getHighlightedFields()) : "");
+
+      String hlQ = buildHighlightQuery(findRequest.getFilter(), findRequest.getHighlightedFields());
+      if (StringUtils.isNotBlank(hlQ)) {
+        query.setParam("hl.q", hlQ);
+        query.setParam("hl.highlightMultiTerm", "true");
+        query.setParam("hl.requireFieldMatch", "false");
+      }
+
+      query.setParam("hl.tag.pre",
+        ConfigurationManager.getInstance().getConfigurationString(RodaConstants.UI_SEARCH_HIGHLIGHT_TAG_PRE, "<b>"));
+      query.setParam("hl.tag.post",
+        ConfigurationManager.getInstance().getConfigurationString(RodaConstants.UI_SEARCH_HIGHLIGHT_TAG_POST, "</b>"));
+      query.setParam("hl.encoder", "html");
+      query.setParam("hl.fragsize",
+        ConfigurationManager.getInstance().getConfigurationString(RodaConstants.UI_SEARCH_HIGHLIGHT_FRAGSIZE, "50"));
+      query.setParam("hl.maxAnalyzedChars", ConfigurationManager.getInstance()
+        .getConfigurationString(RodaConstants.UI_SEARCH_HIGHLIGHT_MAXANALYZEDCHARS, "51200"));
     }
 
     try {
@@ -829,12 +856,13 @@ public class SolrUtils {
     final long limit = docList.size();
     final long totalCount = docList.getNumFound();
     final List<T> docs = new ArrayList<>();
+    final Map<String, Map<String, List<String>>> highlightingInfo = response.getHighlighting();
 
     for (SolrDocument doc : docList) {
       docs.add(SolrCollectionRegistry.fromSolrDocument(responseClass, doc, liteFields));
     }
 
-    return new IndexResult<>(offset, limit, totalCount, docs, facetResults);
+    return new IndexResult<>(offset, limit, totalCount, docs, facetResults, highlightingInfo);
   }
 
   private static List<FacetFieldResult> processFacetFields(Facets facets, List<FacetField> facetFields) {
@@ -1006,6 +1034,8 @@ public class SolrUtils {
     if (parameter instanceof SimpleFilterParameter simplePar) {
       requireField(parameter, "name", simplePar.getName());
       appendExactMatch(ret, simplePar.getName(), simplePar.getValue(), true, prefixWithANDOperatorIfBuilderNotEmpty);
+    } else if (parameter instanceof EDismaxSimpleQueryFilterParameter eDismaxSimplePar) {
+      appendEDismaxSubquery(ret, eDismaxSimplePar, prefixWithANDOperatorIfBuilderNotEmpty);
     } else if (parameter instanceof OneOfManyFilterParameter param) {
       requireField(parameter, "name", param.getName());
       appendValuesUsingOROperator(ret, param.getName(), param.getValues(), prefixWithANDOperatorIfBuilderNotEmpty);
@@ -1156,6 +1186,72 @@ public class SolrUtils {
       ret.append("\"");
     }
     ret.append(")");
+  }
+
+  /**
+   * Appends an {@link EDismaxSimpleQueryFilterParameter} as a nested EDismax
+   * subquery, e.g.
+   * <code>({!edismax qf='title^5 search' q.op=AND v='foo bar'})</code>.
+   */
+  private static void appendEDismaxSubquery(StringBuilder ret, EDismaxSimpleQueryFilterParameter parameter,
+    boolean prefixWithANDOperatorIfBuilderNotEmpty) {
+    appendANDOperator(ret, prefixWithANDOperatorIfBuilderNotEmpty);
+    if (StringUtils.isBlank(parameter.getValue())) {
+      // same as an empty basic search: match everything
+      ret.append("(*:*)");
+    } else {
+      ret.append("(").append(buildEDismaxSubquery(parameter)).append(")");
+    }
+  }
+
+  private static String buildEDismaxSubquery(EDismaxSimpleQueryFilterParameter parameter) {
+    return "{!edismax qf='" + escapeSolrLocalParamValue(String.join(" ", getEDismaxQueryFields(parameter))) + "' q.op="
+      + DEFAULT_QUERY_PARSER_OPERATOR + " v='" + escapeSolrLocalParamValue(toBasicSearchText(parameter.getValue()))
+      + "'}";
+  }
+
+  /**
+   * Escapes the basic search text the same way {@link #appendBasicSearch} does,
+   * so EDISMAX reads it as plain text, except for <code>^</code>, kept to allow
+   * boosting terms.
+   */
+  private static String toBasicSearchText(String value) {
+    if (value.matches("^\".+\"$")) {
+      return "\"" + value.substring(1, value.length() - 1).replaceAll("(\")", "\\\\$1") + "\"";
+    }
+    List<String> words = new ArrayList<>();
+    for (String word : value.trim().split("\\s+")) {
+      words.add(word.matches("(AND|OR|NOT)") ? "\"" + word + "\"" : escapeSolrSpecialChars(word).replace("\\^", "^"));
+    }
+    return String.join(" ", words);
+  }
+
+  /**
+   * Returns the query fields (qf) of an
+   * {@link EDismaxSimpleQueryFilterParameter}. Falls back to the catch-all
+   * {@link RodaConstants#INDEX_SEARCH} field when none are given.
+   */
+  private static List<String> getEDismaxQueryFields(EDismaxSimpleQueryFilterParameter parameter) {
+    List<String> fields = parameter.getFields();
+    return fields == null || fields.isEmpty() ? Collections.singletonList(RodaConstants.INDEX_SEARCH) : fields;
+  }
+
+  private static boolean containsEDismaxParameter(Filter filter) {
+    return filter != null && filter.getParameters() != null
+      && filter.getParameters().stream().anyMatch(SolrUtils::isOrContainsEDismaxParameter);
+  }
+
+  private static boolean isOrContainsEDismaxParameter(FilterParameter parameter) {
+    if (parameter instanceof EDismaxSimpleQueryFilterParameter) {
+      return true;
+    } else if (parameter instanceof OrFiltersParameters orParameters) {
+      return orParameters.getValues() != null
+        && orParameters.getValues().stream().anyMatch(SolrUtils::isOrContainsEDismaxParameter);
+    } else if (parameter instanceof AndFiltersParameters andParameters) {
+      return andParameters.getValues() != null
+        && andParameters.getValues().stream().anyMatch(SolrUtils::isOrContainsEDismaxParameter);
+    }
+    return false;
   }
 
   private static void appendValuesUsingOROperator(StringBuilder ret, String key, List<String> values,
@@ -1329,6 +1425,119 @@ public class SolrUtils {
   private static void appendNotExactMatch(StringBuilder ret, String key, String value, boolean appendDoubleQuotes,
     boolean prefixWithANDOperatorIfBuilderNotEmpty) {
     appendExactMatch(ret, "*:* -" + key, value, appendDoubleQuotes, prefixWithANDOperatorIfBuilderNotEmpty);
+  }
+
+  /*
+   * Highlighting support
+   * ____________________________________________________________________________________________________________________
+   */
+
+  /**
+   * Builds a Solr highlight query string based on the provided filter and fields.
+   */
+  private static String buildHighlightQuery(Filter filter, List<String> highlightedFields) {
+    if (filter == null || filter.getParameters() == null) {
+      return "";
+    }
+    List<String> hlQueries = new ArrayList<>();
+    for (FilterParameter param : filter.getParameters()) {
+      buildHighlightQueryRecursive(param, highlightedFields, hlQueries);
+    }
+    return String.join(" OR ", hlQueries).trim();
+  }
+
+  private static void buildHighlightQueryRecursive(FilterParameter parameter, List<String> highlightedFields,
+    List<String> hlQueries) {
+    if (parameter == null)
+      return;
+
+    if (parameter instanceof SimpleFilterParameter simpleFilterParameter) {
+      handleSimpleFilter(simpleFilterParameter, highlightedFields, hlQueries);
+    } else if (parameter instanceof BasicSearchFilterParameter basicSearchFilterParameter) {
+      handleBasicSearchFilter(basicSearchFilterParameter, highlightedFields, hlQueries);
+    } else if (parameter instanceof EDismaxSimpleQueryFilterParameter eDismaxSimpleQueryFilterParameter) {
+      handleEDismaxFilter(eDismaxSimpleQueryFilterParameter, highlightedFields, hlQueries);
+    } else if (parameter instanceof OrFiltersParameters orFiltersParameters) {
+      orFiltersParameters.getValues()
+        .forEach(p -> buildHighlightQueryRecursive(p, highlightedFields, hlQueries));
+    } else if (parameter instanceof AndFiltersParameters andFiltersParameters) {
+      andFiltersParameters.getValues()
+        .forEach(p -> buildHighlightQueryRecursive(p, highlightedFields, hlQueries));
+    }
+    // Range and Date filters are intentionally skipped as they do not support
+    // highlighting
+  }
+
+  private static void handleSimpleFilter(SimpleFilterParameter p, List<String> highlightedFields,
+    List<String> hlQueries) {
+    addSingleFieldQuery(p.getName(), p.getValue(), highlightedFields, hlQueries);
+  }
+
+  private static void handleBasicSearchFilter(BasicSearchFilterParameter p, List<String> highlightedFields,
+    List<String> hlQueries) {
+    if (RodaConstants.INDEX_SEARCH.equals(p.getName())) {
+      addMultiFieldQuery(p.getValue(), highlightedFields, field -> false, hlQueries);
+    } else {
+      addSingleFieldQuery(p.getName(), p.getValue(), highlightedFields, hlQueries);
+    }
+  }
+
+  private static void handleEDismaxFilter(EDismaxSimpleQueryFilterParameter p, List<String> highlightedFields,
+    List<String> hlQueries) {
+    // Highlight with the same subquery used to search, so the highlighted terms
+    // are exactly the ones that matched (hl.requireFieldMatch is false for EDismax)
+    if (StringUtils.isNotBlank(p.getValue())) {
+      hlQueries.add("(" + buildEDismaxSubquery(p) + ")");
+    }
+  }
+
+  private static void addSingleFieldQuery(String name, String value, List<String> highlightedFields,
+    List<String> hlQueries) {
+    String field = findHighlightField(name, highlightedFields);
+    hlQueries.add(field + ":(" + escapeSolrSpecialChars(value) + ")");
+  }
+
+  /**
+   * Filters the highlighted fields based on a given condition and appends the
+   * resulting queries.
+   */
+  private static void addMultiFieldQuery(String value, List<String> highlightedFields, Predicate<String> fieldCondition,
+    List<String> hlQueries) {
+    String val = escapeSolrSpecialChars(value);
+
+    if (highlightedFields == null || highlightedFields.isEmpty()) {
+      hlQueries.add("(" + val + ")");
+      return;
+    }
+
+    List<String> subQueries = highlightedFields.stream().filter(fieldCondition).map(field -> field + ":(" + val + ")")
+      .collect(Collectors.toList());
+
+    if (!subQueries.isEmpty()) {
+      hlQueries.add("(" + String.join(" OR ", subQueries) + ")");
+    } else {
+      hlQueries.add("(" + val + ")"); // Safety fallback
+    }
+  }
+
+  private static String findHighlightField(String filterField, List<String> highlightedFields) {
+    if (filterField == null || highlightedFields == null || highlightedFields.isEmpty()) {
+      return filterField;
+    }
+    if (highlightedFields.contains(filterField)) {
+      return filterField;
+    }
+
+    int lastUnderscore = filterField.lastIndexOf('_');
+    if (lastUnderscore > 0) {
+      String prefix = filterField.substring(0, lastUnderscore + 1);
+      for (String hlField : highlightedFields) {
+        if (hlField.startsWith(prefix)) {
+          return hlField;
+        }
+      }
+    }
+    return filterField;
   }
 
   /*

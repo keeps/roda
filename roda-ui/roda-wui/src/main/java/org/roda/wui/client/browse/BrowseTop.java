@@ -124,8 +124,7 @@ public class BrowseTop extends Composite {
 
   private BrowseTop() {
     // AIP LIST, it has the same id as the AIP children list because facets
-    // should
-    // be the same
+    // should be the same
 
     ListBuilder<IndexedAIP> listBuilder = new ListBuilder<>(() -> new ConfigurableAsyncTableCell<>(),
       new AsyncTableCellOptions<>(IndexedAIP.class, "BrowseTop_aip")

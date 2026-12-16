@@ -47,7 +47,7 @@ public class PreservationEventList extends AsyncTableCell<IndexedPreservationEve
 
   private Column<IndexedPreservationEvent, Date> eventDateTimeColumn;
   private TextColumn<IndexedPreservationEvent> eventTypeColumn;
-  private TextColumn<IndexedPreservationEvent> eventDetailColumn;
+  private Column<IndexedPreservationEvent, String> eventDetailColumn;
   private Column<IndexedPreservationEvent, SafeHtml> eventOutcomeColumn;
 
   private static final List<String> fieldsToReturn = Arrays.asList(RodaConstants.INDEX_UUID,
@@ -129,6 +129,8 @@ public class PreservationEventList extends AsyncTableCell<IndexedPreservationEve
 
     eventDateTimeColumn.setSortable(true);
     eventTypeColumn.setSortable(true);
+    eventDetailColumn = withHighlighting(eventDetailColumn,
+      Arrays.asList(RodaConstants.PRESERVATION_EVENT_DETAIL));
     eventDetailColumn.setSortable(true);
     eventOutcomeColumn.setSortable(true);
 

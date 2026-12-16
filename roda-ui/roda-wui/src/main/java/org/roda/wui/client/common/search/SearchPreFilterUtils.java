@@ -9,14 +9,10 @@ package org.roda.wui.client.common.search;
 
 import java.util.List;
 
-import com.google.gwt.core.client.GWT;
-import com.google.gwt.safehtml.shared.SafeHtml;
-import com.google.gwt.safehtml.shared.SafeHtmlBuilder;
-import com.google.gwt.safehtml.shared.SafeHtmlUtils;
-
-import org.roda.core.data.v2.index.filter.AllFilterParameter;
+import org.roda.core.data.common.RodaConstants;
 import org.roda.core.data.v2.index.filter.BasicSearchFilterParameter;
 import org.roda.core.data.v2.index.filter.DateIntervalFilterParameter;
+import org.roda.core.data.v2.index.filter.EDismaxSimpleQueryFilterParameter;
 import org.roda.core.data.v2.index.filter.EmptyKeyFilterParameter;
 import org.roda.core.data.v2.index.filter.Filter;
 import org.roda.core.data.v2.index.filter.FilterParameter;
@@ -25,9 +21,13 @@ import org.roda.core.data.v2.index.filter.NotSimpleFilterParameter;
 import org.roda.core.data.v2.index.filter.OneOfManyFilterParameter;
 import org.roda.core.data.v2.index.filter.OrFiltersParameters;
 import org.roda.core.data.v2.index.filter.SimpleFilterParameter;
-
-import config.i18n.client.ClientMessages;
 import org.roda.wui.common.client.tools.Humanize;
+import org.roda.wui.common.client.tools.StringUtils;
+import com.google.gwt.core.client.GWT;
+import com.google.gwt.safehtml.shared.SafeHtml;
+import com.google.gwt.safehtml.shared.SafeHtmlBuilder;
+import com.google.gwt.safehtml.shared.SafeHtmlUtils;
+import config.i18n.client.ClientMessages;
 
 public class SearchPreFilterUtils {
   private static final ClientMessages messages = GWT.create(ClientMessages.class);
@@ -62,6 +62,12 @@ public class SearchPreFilterUtils {
       if (!"*".equals(p.getValue())) {
         return messages.searchPreFilterBasicSearchFilterParameter(messages.searchPreFilterName(p.getName()),
           messages.searchPreFilterValue(p.getValue()));
+      }
+    } else if (parameter instanceof EDismaxSimpleQueryFilterParameter) {
+      EDismaxSimpleQueryFilterParameter p = (EDismaxSimpleQueryFilterParameter) parameter;
+      if (StringUtils.isNotBlank(p.getValue()) && !"*".equals(p.getValue())) {
+        return messages.searchPreFilterBasicSearchFilterParameter(
+          messages.searchPreFilterName(RodaConstants.INDEX_SEARCH), messages.searchPreFilterValue(p.getValue()));
       }
     } else if (parameter instanceof NotSimpleFilterParameter) {
       NotSimpleFilterParameter p = (NotSimpleFilterParameter) parameter;
