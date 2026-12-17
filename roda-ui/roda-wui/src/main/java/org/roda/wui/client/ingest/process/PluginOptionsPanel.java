@@ -75,6 +75,18 @@ public class PluginOptionsPanel extends Composite {
     return ret;
   }
 
+  public List<PluginParameter> getInvalidParameters() {
+    List<PluginParameter> invalid = new ArrayList<>();
+
+    for (PluginParameterPanel panel : panels) {
+      if (!panel.isValid()) {
+        invalid.add(panel.getParameter());
+      }
+    }
+
+    return invalid;
+  }
+
   public List<PluginParameter> getMissingMandatoryParameters() {
     List<PluginParameter> missing = new ArrayList<>();
 

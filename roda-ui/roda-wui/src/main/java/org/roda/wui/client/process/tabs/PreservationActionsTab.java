@@ -22,6 +22,7 @@ import org.roda.core.data.v2.jobs.Certificate;
 import org.roda.core.data.v2.jobs.CertificateInfo;
 import org.roda.core.data.v2.jobs.PluginInfo;
 import org.roda.core.data.v2.jobs.PluginInfoList;
+import org.roda.core.data.v2.jobs.PluginParameter;
 import org.roda.wui.client.common.BadgePanel;
 import org.roda.wui.client.ingest.process.PluginOptionsPanel;
 
@@ -86,6 +87,10 @@ public class PreservationActionsTab extends Composite {
 
   public Map<String, String> getPluginParameters() {
     return optionsPanel.getValue();
+  }
+
+  public List<PluginParameter> getInvalidPluginParameters() {
+    return optionsPanel.getInvalidParameters();
   }
 
   public void setOnPluginSelected(Consumer<PluginInfo> onPluginSelected) {

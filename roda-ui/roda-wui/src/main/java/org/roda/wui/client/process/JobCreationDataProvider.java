@@ -24,6 +24,8 @@ public interface JobCreationDataProvider {
 
   Map<String, String> getPluginParameters();
 
+  boolean validatePluginParameters();
+
   SelectedItems<? extends IsRODAObject> getSelectedItems();
 
   PluginInfo getSelectedPlugin();

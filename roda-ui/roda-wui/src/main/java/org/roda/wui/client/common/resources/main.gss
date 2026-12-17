@@ -10692,6 +10692,11 @@ wui-disposal-hold-data .form-textbox {
     border-left: none;
 }
 
+.plugin-option-parameter .form-textbox.isWrong {
+    border-bottom: 1px solid #d97570;
+    background-color: rgba(217, 117, 112, 0.25);
+}
+
 .plugin-option-parameter .form-listbox {
     border:none;
     margin-left: -4px;

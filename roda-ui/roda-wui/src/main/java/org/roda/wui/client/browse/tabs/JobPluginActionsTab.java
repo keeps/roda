@@ -11,9 +11,12 @@ import com.google.gwt.safehtml.shared.SafeHtmlUtils;
 import com.google.gwt.user.client.ui.Widget;
 import org.roda.core.data.v2.jobs.PluginInfo;
 import org.roda.core.data.v2.jobs.PluginInfoList;
+import org.roda.core.data.v2.jobs.PluginParameter;
 import org.roda.wui.client.process.tabs.MarketplaceTab;
 import org.roda.wui.client.process.tabs.PreservationActionsTab;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -91,5 +94,9 @@ public class JobPluginActionsTab extends Tabs {
 
   public Map<String, String> getPluginParameters() {
     return installedPluginsTab != null ? installedPluginsTab.getPluginParameters() : null;
+  }
+
+  public List<PluginParameter> getInvalidPluginParameters() {
+    return installedPluginsTab != null ? installedPluginsTab.getInvalidPluginParameters() : Collections.emptyList();
   }
 }
