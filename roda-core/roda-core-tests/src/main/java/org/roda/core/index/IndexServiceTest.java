@@ -88,6 +88,7 @@ import org.roda.core.index.utils.IterableIndexResult;
 import org.roda.core.index.utils.SolrUtils;
 import org.roda.core.model.ModelService;
 import org.roda.core.security.LdapUtilityTestHelper;
+import org.roda.core.storage.BinaryVersion;
 import org.roda.core.storage.DefaultStoragePath;
 import org.roda.core.storage.StorageService;
 import org.roda.core.storage.fs.FSUtils;
@@ -684,6 +685,16 @@ public class IndexServiceTest {
       properties.put(RodaConstants.VERSION_ACTION, RodaConstants.VersionAction.UPDATED.toString());
       model.updateRisk(risk3, properties, false, 0);
 
+      int versionCount = 0;
+      try (CloseableIterable<BinaryVersion> versions = model.listBinaryVersions(risk3)) {
+        for (BinaryVersion version : versions) {
+          assertEquals(RodaConstants.VersionAction.UPDATED.toString(),
+            version.getProperties().get(RodaConstants.VERSION_ACTION));
+          versionCount++;
+        }
+      }
+      assertEquals(1, versionCount);
+
       Risk risk4 = index.retrieve(IndexedRisk.class, risk.getId(), new ArrayList<>());
       assertNotNull(risk4);
       assertEquals(risk.getId(), risk4.getId());
@@ -691,7 +702,8 @@ public class IndexServiceTest {
 
       model.deleteRisk(risk.getId(), false);
 
-    } catch (GenericException | RequestNotValidException | NotFoundException | AuthorizationDeniedException e) {
+    } catch (GenericException | RequestNotValidException | NotFoundException | AuthorizationDeniedException
+      | IOException e) {
       e.printStackTrace(System.err);
       fail();
     }

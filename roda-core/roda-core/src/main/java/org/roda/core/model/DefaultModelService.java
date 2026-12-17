@@ -1513,7 +1513,7 @@ public class DefaultModelService implements ModelService {
     RodaCoreFactory.checkIfWriteIsAllowedAndIfFalseThrowException(nodeType);
     StoragePath filePath;
     if (fileId == null) {
-       filePath = ModelUtils.getDirectoryStoragePath(aipId, representationId, directoryPath);
+      filePath = ModelUtils.getDirectoryStoragePath(aipId, representationId, directoryPath);
     } else {
       filePath = ModelUtils.getFileStoragePath(aipId, representationId, directoryPath, fileId);
     }
@@ -3011,11 +3011,11 @@ public class DefaultModelService implements ModelService {
    *
    * The job row is only marked as flushed here (its {@code flushedAt} field is
    * set), not deleted: deleting it (and its reports) immediately would mean one
-   * extra DELETE statement/transaction per
-   * job, which becomes a bottleneck when many jobs finish around the same time
-   * (e.g. many SIPs being ingested concurrently) and compete with live ingest
-   * traffic for database connections and locks. The actual row removal is done
-   * later, in batches, by {@link JobFlushCleanupTask}.
+   * extra DELETE statement/transaction per job, which becomes a bottleneck when
+   * many jobs finish around the same time (e.g. many SIPs being ingested
+   * concurrently) and compete with live ingest traffic for database connections
+   * and locks. The actual row removal is done later, in batches, by
+   * {@link JobFlushCleanupTask}.
    */
   private void flushJobToStorage(Job job)
     throws RequestNotValidException, GenericException, NotFoundException, AuthorizationDeniedException {
@@ -3046,9 +3046,9 @@ public class DefaultModelService implements ModelService {
 
   /**
    * Writes each report's JSON representation to file storage, in parallel
-   * (bounded by {@link #JOB_REPORT_FLUSH_PARALLELISM}), since storage I/O
-   * latency -- not database access -- dominates the cost of flushing a job with
-   * many reports.
+   * (bounded by {@link #JOB_REPORT_FLUSH_PARALLELISM}), since storage I/O latency
+   * -- not database access -- dominates the cost of flushing a job with many
+   * reports.
    */
   private void flushReportsToStorage(List<Report> dbReports)
     throws RequestNotValidException, GenericException, NotFoundException, AuthorizationDeniedException {
@@ -3469,7 +3469,9 @@ public class DefaultModelService implements ModelService {
       String riskAsJson = JsonUtils.getJsonFromObject(risk);
       StoragePath riskPath = ModelUtils.getRiskStoragePath(risk.getId());
 
-      storage.updateBinaryContent(riskPath, new StringContentPayload(riskAsJson), false, true, false, null);
+      boolean snapshotCurrentVersion = properties != null && !properties.isEmpty();
+      storage.updateBinaryContent(riskPath, new StringContentPayload(riskAsJson), false, true, snapshotCurrentVersion,
+        properties);
     } catch (GenericException | RequestNotValidException | AuthorizationDeniedException | NotFoundException e) {
       LOGGER.error("Error updating risk in storage", e);
     }
@@ -5635,8 +5637,7 @@ public class DefaultModelService implements ModelService {
 
   @Override
   public ReturnWithExceptionsWrapper notifyAipHasShallowFiles(AIP aip) {
-    return notifyObserversSafely(
-      observer -> observer.aipHasShallowFiles(aip));
+    return notifyObserversSafely(observer -> observer.aipHasShallowFiles(aip));
   }
 
   @Override
