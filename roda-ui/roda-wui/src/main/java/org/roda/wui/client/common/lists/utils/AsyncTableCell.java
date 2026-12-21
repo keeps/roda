@@ -407,13 +407,24 @@ public abstract class AsyncTableCell<T extends IsIndexed> extends FlowPanel
 
             T object = event.getValue();
             if (object != null) {
-              HistoryUtils.resolveInNewTab(object);
+              if (options.getOpenerHistoryToken() != null) {
+                List<String> historyToken = options.getOpenerHistoryToken().apply(object);
+                if (historyToken != null) {
+                  HistoryUtils.openInNewTab(historyToken);
+                }
+              } else {
+                HistoryUtils.resolveInNewTab(object);
+              }
             }
           }
         }
       });
 
-      ListSelectionUtils.bindBrowseOpener(this);
+      if (options.getOpenerHistoryToken() != null) {
+        ListSelectionUtils.bindOpener(this, options.getOpenerHistoryToken());
+      } else {
+        ListSelectionUtils.bindBrowseOpener(this);
+      }
     }
 
     for (CheckboxSelectionListener<T> listener : options.getCheckboxSelectionListeners()) {

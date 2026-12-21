@@ -4630,6 +4630,15 @@ td.datePickerMonth, td.datePickerYear {
     padding: 0;
 }
 
+/* items with an icon (e.g. virtual catalogues) keep the label next to the icon */
+.searchInputListBoxPopup .dropdown-item {
+    justify-content: flex-start;
+}
+
+.searchInputListBoxPopup .dropdown-item i {
+    margin-right: 0;
+}
+
 .searchInputListBoxPopup .dropdown-item:hover {
     background-color: COLOR_PRIMARY_HOVER;
     color: white;

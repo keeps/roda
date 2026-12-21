@@ -20,7 +20,9 @@ import java.util.function.Supplier;
 import org.roda.core.data.common.RodaConstants;
 import org.roda.core.data.v2.index.IsIndexed;
 import org.roda.core.data.v2.index.filter.AllFilterParameter;
+import org.roda.core.data.v2.index.filter.ChildOfFilterParameter;
 import org.roda.core.data.v2.index.filter.Filter;
+import org.roda.core.data.v2.index.filter.SimpleFilterParameter;
 import org.roda.core.data.v2.ip.AIPState;
 import org.roda.core.data.v2.ip.IndexedAIP;
 import org.roda.core.data.v2.ip.IndexedFile;
@@ -35,6 +37,8 @@ import org.roda.wui.client.common.lists.utils.ListBuilder;
 import org.roda.wui.client.common.utils.JavascriptUtils;
 import org.roda.wui.client.common.utils.PermissionClientUtils;
 import org.roda.wui.common.client.ClientLogger;
+import org.roda.wui.common.client.tools.ConfigurationManager;
+import org.roda.wui.common.client.tools.HistoryUtils;
 import org.roda.wui.common.client.tools.StringUtils;
 
 import com.google.gwt.core.client.GWT;
@@ -127,11 +131,98 @@ public class CatalogueSearch extends Composite {
       }
     }
 
+    // virtual catalogues are only offered in the unfiltered catalogue search, as
+    // history tokens (pre-filters and saved searches) do not support them yet
+    if (filterHistoryTokens.isEmpty()
+      && PermissionClientUtils.hasPermissions(RodaConstants.PERMISSION_METHOD_FIND_AIP)) {
+      for (String virtualCatalogueListId : ConfigurationManager
+        .getStringList(RodaConstants.UI_CATALOGUE_VIRTUAL_PROPERTY)) {
+        ListBuilder<IndexedAIP> listBuilder = createVirtualCatalogueListBuilder(virtualCatalogueListId, justActive,
+          startHidden);
+        if (listBuilder != null) {
+          if (preselectedDropdownValue == null) {
+            preselectedDropdownValue = virtualCatalogueListId;
+          }
+          searchWrapper.createVirtualListAndSearchPanel(listBuilder, true, true);
+        }
+      }
+    }
+
     if (preselectedDropdownValue != null) {
       searchWrapper.changeDropdownSelectedValue(preselectedDropdownValue);
     }
 
     initWidget(uiBinder.createAndBindUi(this));
+  }
+
+  /**
+   * Creates the list of a virtual catalogue: a search over the nested (child)
+   * documents of the AIPs selected by
+   * {@code ui.lists.<listId>.catalogue.childOf.filter} (a {@code field:value}
+   * pair). The children are returned as IndexedAIP, with their own fields in
+   * {@link IndexedAIP#getFields()}, so the list columns are configured like any
+   * other list, under {@code ui.lists.<listId>.columns[]}.
+   *
+   * @return the list builder, or null if the virtual catalogue is not properly
+   *         configured.
+   */
+  private ListBuilder<IndexedAIP> createVirtualCatalogueListBuilder(String listId, boolean justActive,
+    boolean startHidden) {
+    String childOfFilter = ConfigurationManager.getString(RodaConstants.UI_LISTS_PROPERTY, listId,
+      RodaConstants.UI_LISTS_CATALOGUE_CHILDOF_FILTER);
+    SimpleFilterParameter parentSelector = parseFieldValueFilter(childOfFilter);
+    if (parentSelector == null) {
+      logger.error("Ignoring virtual catalogue " + listId + ": invalid " + RodaConstants.UI_LISTS_PROPERTY + "."
+        + listId + "." + RodaConstants.UI_LISTS_CATALOGUE_CHILDOF_FILTER + " (expected field:value): "
+        + childOfFilter);
+      return null;
+    }
+
+    AsyncTableCellOptions<IndexedAIP> options = new AsyncTableCellOptions<>(IndexedAIP.class, listId)
+      .withFilter(new Filter(new ChildOfFilterParameter(null, parentSelector))).withJustActive(justActive)
+      .withStartHidden(startHidden);
+
+    String clickAction = ConfigurationManager.getStringWithDefault(
+      RodaConstants.UI_LISTS_CATALOGUE_CLICK_ACTION_BROWSE, RodaConstants.UI_LISTS_PROPERTY, listId,
+      RodaConstants.UI_LISTS_CATALOGUE_CLICK_ACTION);
+    if (RodaConstants.UI_LISTS_CATALOGUE_CLICK_ACTION_BROWSE.equals(clickAction)) {
+      options.bindOpener(child -> HistoryUtils.getHistoryBrowse(getParentUUID(child.getUUID())));
+    } else {
+      logger.error("Unsupported " + RodaConstants.UI_LISTS_CATALOGUE_CLICK_ACTION + " for virtual catalogue "
+        + listId + ": " + clickAction + ". Rows will not be clickable.");
+    }
+
+    return new ListBuilder<>(() -> new ConfigurableAsyncTableCell<>(), options);
+  }
+
+  /**
+   * Parses a {@code field:value} pair, splitting on the first colon.
+   *
+   * @return the filter parameter, or null if the value is not a valid pair.
+   */
+  static SimpleFilterParameter parseFieldValueFilter(String fieldValue) {
+    if (fieldValue == null) {
+      return null;
+    }
+    int separator = fieldValue.indexOf(':');
+    if (separator <= 0) {
+      return null;
+    }
+    String field = fieldValue.substring(0, separator).trim();
+    String value = fieldValue.substring(separator + 1).trim();
+    return field.isEmpty() || value.isEmpty() ? null : new SimpleFilterParameter(field, value);
+  }
+
+  /**
+   * Nested (child) documents get, from Solr, a UUID made of the UUID of their
+   * root (parent) document, the path of the field that holds them and their
+   * position, e.g. {@code <parentUUID>/emails#42}.
+   *
+   * @return the UUID of the parent document.
+   */
+  static String getParentUUID(String childUUID) {
+    int separator = childUUID.indexOf('/');
+    return separator > 0 ? childUUID.substring(0, separator) : childUUID;
   }
 
   public CatalogueSearch(boolean justActive, String itemsListId, String representationsListId, String filesListId,

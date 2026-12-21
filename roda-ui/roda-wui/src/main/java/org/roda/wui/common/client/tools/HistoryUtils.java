@@ -455,9 +455,10 @@ public class HistoryUtils {
 
   public static <T extends IsIndexed> void resolveInNewTab(T object) {
     // Generate the fragment/token you normally pass to History.newItem()
-    List<String> historyToken = createHistoryToken(object);
+    openInNewTab(createHistoryToken(object));
+  }
 
-    // Open in a new tab
+  public static void openInNewTab(List<String> historyToken) {
     com.google.gwt.user.client.Window
       .open(com.google.gwt.user.client.Window.Location.getPath() + createHistoryHashLink(historyToken), "_blank", "");
   }

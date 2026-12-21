@@ -1,0 +1,16 @@
+{
+  "parentId": null,
+  "state": "ACTIVE",
+  "type": "MIXED",
+  "permissions": {
+    "users": {},
+    "groups": {
+      "READ": ["emailgroup"]
+    }
+  },
+  "descriptiveMetadata": [{
+    "id": "dc.xml",
+    "type": "DC"
+  }],
+  "representations": []
+}

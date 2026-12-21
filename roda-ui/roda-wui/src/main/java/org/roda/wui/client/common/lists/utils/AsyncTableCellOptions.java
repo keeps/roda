@@ -10,6 +10,7 @@ package org.roda.wui.client.common.lists.utils;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Function;
 
 import org.roda.core.data.common.RodaConstants;
 import org.roda.core.data.v2.index.IndexResult;
@@ -43,6 +44,7 @@ public class AsyncTableCellOptions<T extends IsIndexed> {
   private List<Actionable.Action<T>> actionWhitelist;
   private List<Actionable.Action<T>> actionBlacklist;
   private boolean bindOpener;
+  private Function<T, List<String>> openerHistoryToken;
   private List<AsyncTableCell.CheckboxSelectionListener<T>> checkboxSelectionListeners;
   private List<ValueChangeHandler<IndexResult<T>>> indexResultValueChangeHandlers;
   private List<SelectionChangeEvent.Handler> selectionChangeHandlers;
@@ -93,7 +95,7 @@ public class AsyncTableCellOptions<T extends IsIndexed> {
     defaultSortListColumnName = ConfigurationManager.getStringWithDefault("", RodaConstants.UI_LISTS_PROPERTY, listId,
       RodaConstants.UI_LISTS_COLUMNS_DEFAULTSORTLIST_COLUMNNAME);
     defaultSortListAscending = ConfigurationManager.getBoolean(true, RodaConstants.UI_LISTS_PROPERTY, listId,
-      RodaConstants.UI_LISTS_COLUMNS_DEFAULTSORTLIST_COLUMNNAME);
+      RodaConstants.UI_LISTS_COLUMNS_DEFAULTSORTLIST_ASCENDING);
   }
 
   public Class<T> getClassToReturn() {
@@ -164,6 +166,23 @@ public class AsyncTableCellOptions<T extends IsIndexed> {
 
   public AsyncTableCellOptions<T> bindOpener() {
     this.bindOpener = true;
+    return this;
+  }
+
+  /**
+   * Like {@link #bindOpener()}, but opens the history token given by the
+   * function instead of resolving the clicked object itself. Useful when the
+   * listed objects can not be resolved on their own, e.g. nested (child)
+   * documents that should open their parent.
+   *
+   * @param openerHistoryToken
+   *          function that gives the history token to open for a clicked object,
+   *          or null if nothing should be opened.
+   * @return this
+   */
+  public AsyncTableCellOptions<T> bindOpener(Function<T, List<String>> openerHistoryToken) {
+    this.bindOpener = true;
+    this.openerHistoryToken = openerHistoryToken;
     return this;
   }
 
@@ -248,6 +267,10 @@ public class AsyncTableCellOptions<T extends IsIndexed> {
 
   public boolean isBindOpener() {
     return bindOpener;
+  }
+
+  public Function<T, List<String>> getOpenerHistoryToken() {
+    return openerHistoryToken;
   }
 
   public List<AsyncTableCell.CheckboxSelectionListener<T>> getCheckboxSelectionListeners() {

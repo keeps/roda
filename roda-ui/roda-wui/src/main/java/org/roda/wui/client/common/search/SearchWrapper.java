@@ -91,17 +91,6 @@ public class SearchWrapper extends Composite {
     mainPanel.addStyleName(listClassForMainPanel);
     AsyncTableCell<T> list = listBuilder.build();
 
-    SearchPanel<T> searchPanel;
-
-    Filter filter = list.getFilter();
-    String allFilter = SearchFilters.searchField();
-    boolean incremental = SearchFilters.shouldBeIncremental(filter);
-
-    // get configuration
-
-    boolean searchEnabled = ConfigurationManager.getBoolean(true, RodaConstants.UI_LISTS_PROPERTY, list.getListId(),
-      RodaConstants.UI_LISTS_SEARCH_ENABLED_PROPERTY);
-
     String defaultLabelText = ConfigurationManager.resolveTranslation(RodaConstants.UI_LISTS_PROPERTY, list.getListId(),
       RodaConstants.UI_LISTS_SEARCH_SELECTEDINFO_LABEL_DEFAULT_I18N_PROPERTY);
     if (defaultLabelText == null) {
@@ -109,19 +98,87 @@ public class SearchWrapper extends Composite {
         + messages.searchDropdownLabels(list.getClassToReturn().getName());
     }
 
-    String dropdownValue = list.getClassToReturn().getSimpleName();
-
-    // create
-    searchPanel = new SearchPanel<>(list, filter, allFilter, incremental,
-      listBuilder.getOptions().getSearchPlaceholder(), hasMultipleSearchPanels, showSaveButton, hideListAfterClear);
-    initSearchPanelSelectionDropdown();
-    searchPanelSelectionDropdown.addItem(defaultLabelText, dropdownValue, null);
-    if (!hasMultipleSearchPanels) {
-      listClassForSingleSearchPanel = listBuilder.getOptions().getClassToReturn().getSimpleName();
-    }
-    searchPanel.setVisible(searchEnabled);
-
+    SearchPanel<T> searchPanel = createSearchPanel(listBuilder, list, showSaveButton, hideListAfterClear);
     components.put(list.getClassToReturn(), searchPanel, list);
+    addToDropdownAndAttach(defaultLabelText, list.getClassToReturn().getSimpleName(), null);
+
+    return this;
+  }
+
+  /**
+   * Creates a list and search panel for a virtual catalogue: a named search
+   * context, defined in configuration under {@code ui.lists.<listId>}, that
+   * searches nested (child) documents. Unlike
+   * {@link #createListAndSearchPanel(ListBuilder, boolean, boolean, String)},
+   * the components are identified by the list id instead of the class of the
+   * list objects, so several virtual catalogues can share the same class (e.g.
+   * IndexedAIP) without overwriting each other or the regular list of that
+   * class.
+   *
+   * @param listBuilder
+   *          builder of the virtual catalogue list, its list id is used as the
+   *          dropdown value.
+   * @param showSaveButton
+   *          whether the save search button should be shown.
+   * @param hideListAfterClear
+   *          whether the list should be hidden after clearing the search.
+   * @return this
+   */
+  public <T extends IsIndexed> SearchWrapper createVirtualListAndSearchPanel(ListBuilder<T> listBuilder,
+    boolean showSaveButton, boolean hideListAfterClear) {
+    mainPanel.addStyleName("roda6Card");
+    AsyncTableCell<T> list = listBuilder.build();
+    String listId = list.getListId();
+
+    String label = ConfigurationManager.resolveTranslation(RodaConstants.UI_LISTS_PROPERTY, listId,
+      RodaConstants.UI_LISTS_CATALOGUE_LABEL_I18N_PROPERTY);
+    if (label == null) {
+      label = listId;
+    }
+    String icon = getVirtualCatalogueIcon(listId);
+
+    SearchPanel<T> searchPanel = createSearchPanel(listBuilder, list, showSaveButton, hideListAfterClear);
+    components.putVirtual(listId, searchPanel, list);
+    addToDropdownAndAttach(label, listId, icon);
+
+    return this;
+  }
+
+  private <T extends IsIndexed> SearchPanel<T> createSearchPanel(ListBuilder<T> listBuilder, AsyncTableCell<T> list,
+    boolean showSaveButton, boolean hideListAfterClear) {
+    Filter filter = list.getFilter();
+    String allFilter = SearchFilters.searchField();
+    boolean incremental = SearchFilters.shouldBeIncremental(filter);
+
+    boolean searchEnabled = ConfigurationManager.getBoolean(true, RodaConstants.UI_LISTS_PROPERTY, list.getListId(),
+      RodaConstants.UI_LISTS_SEARCH_ENABLED_PROPERTY);
+
+    SearchPanel<T> searchPanel = new SearchPanel<>(list, filter, allFilter, incremental,
+      listBuilder.getOptions().getSearchPlaceholder(), hasMultipleSearchPanels, showSaveButton, hideListAfterClear);
+    searchPanel.setVisible(searchEnabled);
+    return searchPanel;
+  }
+
+  /**
+   * The configured icon may be a single Font Awesome icon class (e.g.
+   * {@code fa-envelope}), which only renders with a base class, so {@code fa} is
+   * added when no other class is given.
+   */
+  private static String getVirtualCatalogueIcon(String listId) {
+    String icon = ConfigurationManager.getString(RodaConstants.UI_LISTS_PROPERTY, listId,
+      RodaConstants.UI_LISTS_CATALOGUE_ICON_PROPERTY);
+    if (icon != null && icon.trim().startsWith("fa-") && !icon.trim().contains(" ")) {
+      icon = "fa " + icon.trim();
+    }
+    return icon;
+  }
+
+  private void addToDropdownAndAttach(String label, String dropdownValue, String icon) {
+    initSearchPanelSelectionDropdown();
+    searchPanelSelectionDropdown.addItem(label, dropdownValue, icon);
+    if (!hasMultipleSearchPanels) {
+      listClassForSingleSearchPanel = dropdownValue;
+    }
 
     // add search panel if none has been added yet, note that if there is a
     // preselectedDropdownValue then only the corresponding search panel should be
@@ -135,8 +192,6 @@ public class SearchWrapper extends Composite {
         attachComponents(dropdownValue);
       }
     }
-
-    return this;
   }
 
   public SelectedItems<? extends IsIndexed> getSelectedItemsInCurrentList() {
@@ -238,6 +293,9 @@ public class SearchWrapper extends Composite {
   private static class Components {
     private final Map<Class<? extends IsIndexed>, SearchPanel<? extends IsIndexed>> searchPanels = new LinkedHashMap<>();
     private final Map<Class<? extends IsIndexed>, AsyncTableCell<? extends IsIndexed>> lists = new LinkedHashMap<>();
+    // virtual catalogues are keyed by list id, as several may share the same class
+    private final Map<String, SearchPanel<? extends IsIndexed>> virtualSearchPanels = new LinkedHashMap<>();
+    private final Map<String, AsyncTableCell<? extends IsIndexed>> virtualLists = new LinkedHashMap<>();
 
     /**
      * Add a new set of components associated with a class.
@@ -256,6 +314,23 @@ public class SearchWrapper extends Composite {
       lists.put(objectClass, list);
     }
 
+    /**
+     * Add a new set of components associated with a virtual catalogue.
+     *
+     * @param listId
+     *          the id of the virtual catalogue list
+     * @param searchPanel
+     *          the searchWrapper component
+     * @param list
+     *          the BasicAsyncTableCell component
+     * @param <T>
+     *          extends IsIndexed, type parameter shared by this set of components
+     */
+    <T extends IsIndexed> void putVirtual(String listId, SearchPanel<T> searchPanel, AsyncTableCell<T> list) {
+      virtualSearchPanels.put(listId, searchPanel);
+      virtualLists.put(listId, list);
+    }
+
     <T extends IsIndexed> SearchPanel<T> getSearchPanel(Class<T> objectClass) {
       return (SearchPanel<T>) searchPanels.get(objectClass);
     }
@@ -264,16 +339,34 @@ public class SearchWrapper extends Composite {
       return (AsyncTableCell<T>) lists.get(objectClass);
     }
 
-    <T extends IsIndexed> SearchPanel<T> getSearchPanel(String className) {
-      return (SearchPanel<T>) searchPanels.get(classForName(className));
+    /**
+     * @param key
+     *          a virtual catalogue list id or the simple name of a class
+     */
+    <T extends IsIndexed> SearchPanel<T> getSearchPanel(String key) {
+      if (virtualSearchPanels.containsKey(key)) {
+        return (SearchPanel<T>) virtualSearchPanels.get(key);
+      }
+      return (SearchPanel<T>) searchPanels.get(classForName(key));
     }
 
-    <T extends IsIndexed> AsyncTableCell<T> getList(String className) {
-      return (AsyncTableCell<T>) lists.get(classForName(className));
+    /**
+     * @param key
+     *          a virtual catalogue list id or the simple name of a class
+     */
+    <T extends IsIndexed> AsyncTableCell<T> getList(String key) {
+      if (virtualLists.containsKey(key)) {
+        return (AsyncTableCell<T>) virtualLists.get(key);
+      }
+      return (AsyncTableCell<T>) lists.get(classForName(key));
     }
 
     <T extends IsIndexed> void forEachList(Consumer<AsyncTableCell<T>> action) {
       for (AsyncTableCell<? extends IsIndexed> value : lists.values()) {
+        AsyncTableCell<T> list = (AsyncTableCell<T>) value;
+        action.accept(list);
+      }
+      for (AsyncTableCell<? extends IsIndexed> value : virtualLists.values()) {
         AsyncTableCell<T> list = (AsyncTableCell<T>) value;
         action.accept(list);
       }

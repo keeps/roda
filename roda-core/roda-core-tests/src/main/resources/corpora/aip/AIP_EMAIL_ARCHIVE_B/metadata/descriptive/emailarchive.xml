@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<emailArchive xmlns="https://roda-community.org/schemas/emailarchive/v1">
+  <custodian>Ana Pereira</custodian>
+  <emailAddress>ana.pereira@example.org</emailAddress>
+  <totalMessages>2</totalMessages>
+  <originalFormat>PST</originalFormat>
+  <email>
+    <messageId>&lt;b1@example.org&gt;</messageId>
+    <subject>Quarterly Report final version</subject>
+    <sender>ceo@example.org</sender>
+    <recipients>ana.pereira@example.org</recipients>
+    <sentDate>2022-02-10T08:00:00Z</sentDate>
+    <folderPath>Inbox</folderPath>
+    <filePath>emails/b1.eml</filePath>
+  </email>
+  <email>
+    <messageId>&lt;b2@example.org&gt;</messageId>
+    <subject>Board meeting</subject>
+    <sender>ceo@example.org</sender>
+    <recipients>ana.pereira@example.org</recipients>
+    <sentDate>2022-03-01T10:00:00Z</sentDate>
+    <folderPath>Inbox</folderPath>
+    <filePath>emails/b2.eml</filePath>
+  </email>
+</emailArchive>

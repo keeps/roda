@@ -165,6 +165,11 @@ public class SolrUtils {
    * parent AIP unless explicitly requested via a nested-document filter.
    */
   private static final String NOT_NESTED_DOCUMENT_FILTER_QUERY = "-_nest_path_:*";
+  /**
+   * Matches every root (non-nested) document, i.e. every possible parent of a
+   * block-join query.
+   */
+  private static final String ALL_ROOT_DOCUMENTS_QUERY = "*:* " + NOT_NESTED_DOCUMENT_FILTER_QUERY;
   private static final Set<String> NON_REPEATABLE_FIELDS = new HashSet<>(Arrays.asList(RodaConstants.AIP_TITLE,
     RodaConstants.AIP_LEVEL, RodaConstants.AIP_DATE_INITIAL, RodaConstants.AIP_DATE_FINAL));
   private static Map<String, List<String>> liteFieldsForEachClass = new HashMap<>();
@@ -274,6 +279,9 @@ public class SolrUtils {
     SolrQuery query = new SolrQuery();
     query.setParam("q.op", DEFAULT_QUERY_PARSER_OPERATOR);
     query.setQuery(parseFilter(filter));
+    if (IndexedAIP.class.isAssignableFrom(classToRetrieve) && !hasNestedDocumentsFilter(filter, classToRetrieve)) {
+      query.addFilterQuery(NOT_NESTED_DOCUMENT_FILTER_QUERY);
+    }
     query.setSorts(parseSorter(sorter));
     query.setStart(sublist.getFirstElementIndex());
     query.setRows(sublist.getMaximumElementCount());
@@ -312,13 +320,7 @@ public class SolrUtils {
     Pair<IndexResult<T>, String> ret;
     SolrQuery query = new SolrQuery();
     query.setParam("q.op", DEFAULT_QUERY_PARSER_OPERATOR);
-    query.setQuery(parseFilter(filter));
-    if (hasPermissionFilters(classToRetrieve)) {
-      query.addFilterQuery(getFilterQueries(user, justActive, classToRetrieve));
-    }
-    if (IndexedAIP.class.isAssignableFrom(classToRetrieve) && !hasNestedDocumentsFilter(filter, classToRetrieve)) {
-      query.addFilterQuery(NOT_NESTED_DOCUMENT_FILTER_QUERY);
-    }
+    query.setQuery(parseFilter(applyAccessRestrictions(query, classToRetrieve, filter, user, justActive)));
 
     query.set(CursorMarkParams.CURSOR_MARK_PARAM, cursorMark);
     query.setRows(pageSize);
@@ -365,18 +367,8 @@ public class SolrUtils {
     query.setRows(findRequest.getSublist().getMaximumElementCount());
     query.setFields(parseFieldsToReturn(findRequest));
     parseAndConfigureFacets(findRequest.getFacets(), query);
-    boolean isNestedDocumentsFilter = hasNestedDocumentsFilter(findRequest.getFilter(), classToRetrieve);
-    if (hasPermissionFilters(classToRetrieve) && !isNestedDocumentsFilter) {
-      query.addFilterQuery(getFilterQueries(user, findRequest.isOnlyActive(), classToRetrieve));
-    }
-    if (IndexedAIP.class.isAssignableFrom(classToRetrieve) && !isNestedDocumentsFilter) {
-      query.addFilterQuery(NOT_NESTED_DOCUMENT_FILTER_QUERY);
-    }
-
-    if (isNestedDocumentsFilter) {
-      applyNestedDocumentsPermissions(findRequest.getFilter().getParameters(), user);
-    }
-    query.setQuery(parseFilter(findRequest.getFilter()));
+    query.setQuery(parseFilter(
+      applyAccessRestrictions(query, classToRetrieve, findRequest.getFilter(), user, findRequest.isOnlyActive())));
 
     if (findRequest.getCollapse() != null) {
       query.addFilterQuery(parseCollapse(findRequest.getCollapse()));
@@ -432,30 +424,70 @@ public class SolrUtils {
   }
 
   /**
-   * ANDs the requesting user's permission check into every {@link ChildOfFilterParameter}'s
-   * parentFilter found at any depth. Permission fields only exist on the parent AIP document,
-   * never on the returned child, so the check has to be applied against the parent-selecting
-   * clause of the block-join query rather than as a top-level result filter. Admin is exempted,
-   * mirroring the bypass in getFilterQueryPermissions used for the top-level permission filter.
+   * Restricts a query to what the user may see: the objects the user has
+   * permission to read and, if justActive, only active ones. For IndexedAIP,
+   * nested (child) documents are also excluded unless the filter explicitly asks
+   * for them with a {@link ChildOfFilterParameter}.
+   *
+   * Permission and state fields only exist on root documents, never on nested
+   * ones, so for a nested documents filter the restrictions are applied to the
+   * parent-selecting clause of each {@link ChildOfFilterParameter} instead of as
+   * a filter query on the returned documents. Admin is exempted from the
+   * permission check, mirroring getFilterQueryPermissions.
+   *
+   * @return the filter to query with, which for a nested documents filter is a
+   *         restricted copy: the given filter is never modified.
    */
-  private static void applyNestedDocumentsPermissions(List<FilterParameter> parameters, User user) {
-    if (user != null && RodaConstants.ADMIN.equals(user.getName())) {
-      return;
+  private static <T extends IsIndexed> Filter applyAccessRestrictions(SolrQuery query, Class<T> classToRetrieve,
+    Filter filter, User user, boolean justActive) {
+    if (!hasNestedDocumentsFilter(filter, classToRetrieve)) {
+      if (hasPermissionFilters(classToRetrieve)) {
+        query.addFilterQuery(getFilterQueries(user, justActive, classToRetrieve));
+      }
+      if (IndexedAIP.class.isAssignableFrom(classToRetrieve)) {
+        query.addFilterQuery(NOT_NESTED_DOCUMENT_FILTER_QUERY);
+      }
+      return filter;
     }
 
+    List<FilterParameter> parentRestrictions = new ArrayList<>();
+    if (user != null && !RodaConstants.ADMIN.equals(user.getName())) {
+      parentRestrictions.add(buildQueryPermissions(user));
+    }
+    if (justActive) {
+      parentRestrictions.add(new SimpleFilterParameter(RodaConstants.INDEX_STATE, formatEnum(AIPState.ACTIVE)));
+    }
+
+    return parentRestrictions.isEmpty() ? filter
+      : new Filter(restrictNestedDocumentsParents(filter.getParameters(), parentRestrictions));
+  }
+
+  /**
+   * @return a copy of the parameters where the parentFilter of every
+   *         {@link ChildOfFilterParameter}, at any depth, is ANDed with the
+   *         restrictions.
+   */
+  private static List<FilterParameter> restrictNestedDocumentsParents(List<FilterParameter> parameters,
+    List<FilterParameter> restrictions) {
+    List<FilterParameter> ret = new ArrayList<>();
     for (FilterParameter parameter : parameters) {
       if (parameter instanceof ChildOfFilterParameter childOfFilter) {
-        FilterParameter permissions = buildQueryPermissions(user);
+        List<FilterParameter> parentFilters = new ArrayList<>();
         if (childOfFilter.getParentFilter() != null) {
-          childOfFilter
-            .setParentFilter(new AndFiltersParameters(List.of(childOfFilter.getParentFilter(), permissions)));
-        } else {
-          childOfFilter.setParentFilter(permissions);
+          parentFilters.add(childOfFilter.getParentFilter());
         }
-      } else if (parameter instanceof FiltersParameters nested) {
-        applyNestedDocumentsPermissions(nested.getValues(), user);
+        parentFilters.addAll(restrictions);
+        ret.add(new ChildOfFilterParameter(new AndFiltersParameters(parentFilters),
+          childOfFilter.getChildrenOfFilter()));
+      } else if (parameter instanceof AndFiltersParameters and) {
+        ret.add(new AndFiltersParameters(restrictNestedDocumentsParents(and.getValues(), restrictions)));
+      } else if (parameter instanceof OrFiltersParameters or) {
+        ret.add(new OrFiltersParameters(restrictNestedDocumentsParents(or.getValues(), restrictions)));
+      } else {
+        ret.add(parameter);
       }
     }
+    return ret;
   }
 
   /*
@@ -1104,26 +1136,47 @@ public class SolrUtils {
     }
   }
 
+  /**
+   * Appends a block-join "children of" query: returns the nested (child) documents
+   * of the root documents selected by the parameter's childrenOfFilter AND
+   * parentFilter (either may be null).
+   *
+   * Solr requires the block mask ({@code of=}) to match every root document of
+   * the collection. A narrower mask (e.g. {@code content_type:emailarchive})
+   * makes Solr fail with "Parent query must not match any docs besides parent
+   * filter" as soon as the parent selector matches another root document (e.g.
+   * through the permission clause added by applyAccessRestrictions),
+   * and makes it attribute the root documents outside the mask that precede a
+   * matching parent in the index to that parent, as if they were its children.
+   * So the mask is always "all root documents" and the client-supplied
+   * childrenOfFilter is used to select the parents instead, which gives the same
+   * result for a mask that already matched all root documents.
+   *
+   * The parent selector is bound via the local-params "v" value (rather than left
+   * as positional trailing text) and the whole clause is wrapped in parentheses,
+   * so Solr's query parser treats it as one self-contained unit when it is
+   * combined with sibling AND/OR conditions: trailing text is not reliably bound
+   * as the qparser's argument in that position, and a query string that starts
+   * with local params would otherwise be handed entirely to the child qparser.
+   */
   private static void appendBlockJoinChildrenFilterParameter(StringBuilder ret, ChildOfFilterParameter parameter,
     boolean prefixWithANDOperatorIfBuilderNotEmpty) throws RequestNotValidException {
-    StringBuilder blockMask = new StringBuilder();
-    parseFilterParameter(blockMask, parameter.getChildrenOfFilter(), prefixWithANDOperatorIfBuilderNotEmpty);
-    String replace = blockMask.toString().replace(": ", ":");
-
-    if (parameter.getParentFilter() != null) {
-      StringBuilder someParents = new StringBuilder();
-      parseFilterParameter(someParents, parameter.getParentFilter(), prefixWithANDOperatorIfBuilderNotEmpty);
-
-      // The parent-selector sub-query is bound via the local-params "v" value (rather than left as
-      // positional trailing text) so Solr's query parser treats the whole "{!child of=...}" clause
-      // as one self-contained unit. Trailing text is not reliably bound as this qparser's argument
-      // when the clause is embedded among sibling AND/OR conditions (e.g. inside AndFiltersParameters),
-      // which silently degenerates the block-join into a flat, incorrect boolean query instead.
-      ret.append("{!child of=").append(replace).append(" v='")
-        .append(escapeSolrLocalParamValue(someParents.toString())).append("'}");
-    } else {
-      ret.append("{!child of=").append(replace).append("}");
+    List<String> parentSelectors = new ArrayList<>();
+    for (FilterParameter parentSelector : Arrays.asList(parameter.getChildrenOfFilter(),
+      parameter.getParentFilter())) {
+      if (parentSelector != null) {
+        StringBuilder parentSelectorQuery = new StringBuilder();
+        parseFilterParameter(parentSelectorQuery, parentSelector, true);
+        if (!parentSelectorQuery.isEmpty()) {
+          parentSelectors.add("(" + parentSelectorQuery + ")");
+        }
+      }
     }
+    String someParents = parentSelectors.isEmpty() ? ALL_ROOT_DOCUMENTS_QUERY : String.join(" AND ", parentSelectors);
+
+    appendANDOperator(ret, prefixWithANDOperatorIfBuilderNotEmpty);
+    ret.append("({!child of='").append(ALL_ROOT_DOCUMENTS_QUERY).append("' v='")
+      .append(escapeSolrLocalParamValue(someParents)).append("'})");
   }
 
   private static void appendBlockJoinFilterParameter(StringBuilder ret, ParentWhichFilterParameter parameter,

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<emailArchive xmlns="https://roda-community.org/schemas/emailarchive/v1">
+  <custodian>Joao Silva</custodian>
+  <emailAddress>joao.silva@example.org</emailAddress>
+  <dateStart>2021-01-01</dateStart>
+  <dateEnd>2021-12-31</dateEnd>
+  <totalMessages>3</totalMessages>
+  <originalFormat>MBOX</originalFormat>
+  <archivingMotive>Offboarding</archivingMotive>
+  <email>
+    <messageId>&lt;a1@example.org&gt;</messageId>
+    <subject>Re: Quarterly Report</subject>
+    <sender>maria.costa@example.org</sender>
+    <recipients>joao.silva@example.org</recipients>
+    <sentDate>2021-03-15T09:42:00Z</sentDate>
+    <folderPath>Inbox/Projects</folderPath>
+    <hasAttachments>true</hasAttachments>
+    <filePath>emails/a1.eml</filePath>
+  </email>
+  <email>
+    <messageId>&lt;a2@example.org&gt;</messageId>
+    <subject>Holiday schedule</subject>
+    <sender>hr@example.org</sender>
+    <recipients>joao.silva@example.org</recipients>
+    <sentDate>2021-07-01T12:00:00Z</sentDate>
+    <folderPath>Inbox</folderPath>
+    <hasAttachments>false</hasAttachments>
+    <filePath>emails/a2.eml</filePath>
+  </email>
+  <email>
+    <messageId>&lt;a3@example.org&gt;</messageId>
+    <subject>Budget draft</subject>
+    <sender>maria.costa@example.org</sender>
+    <recipients>joao.silva@example.org</recipients>
+    <sentDate>2021-11-20T16:30:00Z</sentDate>
+    <folderPath>Inbox/Projects</folderPath>
+    <hasAttachments>false</hasAttachments>
+    <filePath>emails/a3.eml</filePath>
+  </email>
+</emailArchive>

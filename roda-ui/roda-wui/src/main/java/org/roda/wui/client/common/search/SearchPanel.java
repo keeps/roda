@@ -198,7 +198,7 @@ public class SearchPanel<T extends IsIndexed> extends Composite implements HasVa
     if (advancedSearchEnabled) {
       searchAdvancedDisclosureButton.addClickHandler(event -> toggleAdvancedSearchPanel());
 
-      advancedSearchFieldsPanel = new AdvancedSearchFieldsPanel(list.getClassToReturn().getSimpleName(), null,
+      advancedSearchFieldsPanel = new AdvancedSearchFieldsPanel(getSearchFieldsScope(), null,
         keyCode -> {
           if (KeyCodes.KEY_ENTER == keyCode && searchAdvancedGo.isEnabled()) {
             searchAdvancedGo.click();
@@ -211,6 +211,21 @@ public class SearchPanel<T extends IsIndexed> extends Composite implements HasVa
     if (advancedSearchEnabled) {
       searchPanel.addStyleName("searchPanelAdvanced");
     }
+  }
+
+  /**
+   * The advanced search fields are read from {@code ui.search.fields.<scope>}.
+   * The scope is the list id if fields are configured for it, which lets lists
+   * of the same class search different fields (e.g. a virtual catalogue of
+   * nested documents returned as IndexedAIP), otherwise the simple name of the
+   * class of the list objects.
+   */
+  private String getSearchFieldsScope() {
+    String listId = list.getListId();
+    if (listId != null && !ConfigurationManager.getStringList(RodaConstants.SEARCH_FIELD_PREFIX, listId).isEmpty()) {
+      return listId;
+    }
+    return list.getClassToReturn().getSimpleName();
   }
 
   /**

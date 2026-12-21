@@ -23,9 +23,9 @@ public class ChildOfFilterParameter extends FilterParameter {
   @Serial
   private static final long serialVersionUID = 1936516004093585937L;
 
-  @Schema(description = "The parameter must be a query string to use as a Block Mask, typically a query that matches the set of all possible parent documents")
+  @Schema(description = "Selects the parent documents whose nested (child) documents are returned, e.g. a content type that identifies the parents. Combined (AND) with parentFilter when both are set. The block mask required by Solr (all root documents) is computed by the server")
   private FilterParameter childrenOfFilter;
-  @Schema(description = "The inner subordinate query string must be a query that will match some parent documents")
+  @Schema(description = "Additional query that the parent documents must match. Combined (AND) with childrenOfFilter when both are set")
   private FilterParameter parentFilter;
 
   public ChildOfFilterParameter() {

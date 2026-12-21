@@ -8,8 +8,10 @@
 package org.roda.wui.client.common.lists.pagination;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.function.Function;
 
 import org.roda.core.data.exceptions.NotFoundException;
 import org.roda.core.data.v2.common.Pair;
@@ -282,6 +284,32 @@ public class ListSelectionUtils {
           save(selectionState);
           list.clearSelected();
           HistoryUtils.resolve(selectionState.getSelected());
+        }
+      }
+    });
+  }
+
+  /**
+   * Like {@link #bindBrowseOpener(AsyncTableCell)}, but opens the history token
+   * given by the function instead of resolving the selected object. The
+   * selection is not saved for previous/next navigation, as the opened page is
+   * not the selected object.
+   */
+  public static <T extends IsIndexed> void bindOpener(final AsyncTableCell<T> list,
+    final Function<T, List<String>> openerHistoryToken) {
+    list.getSelectionModel().addSelectionChangeHandler(event -> {
+      if (ignoreNextSelection) {
+        ignoreNextSelection = false;
+        list.clearSelected();
+        return;
+      }
+
+      ListSelectionState<T> selectionState = list.getListSelectionState();
+      if (selectionState != null) {
+        list.clearSelected();
+        List<String> historyToken = openerHistoryToken.apply(selectionState.getSelected());
+        if (historyToken != null) {
+          HistoryUtils.newHistory(historyToken);
         }
       }
     });
