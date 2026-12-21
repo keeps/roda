@@ -869,6 +869,8 @@ public final class RodaConstants {
   public static final String DISTRIBUTED_MODE_TYPE_PROPERTY = "roda.distributed.mode.type";
   public static final String DEFAULT_API_SECRET_KEY = "WiJY0uxPwYwMAcjEsDKzQMEpBLiJDmPSTSfxmC06EI0=";
   public static final String API_SECRET_KEY_PROPERTY = "roda.distributed.api.secret";
+  // file (in the data folder) where the generated API secret is stored when none is configured
+  public static final String API_SECRET_KEY_FILE = "api-secret";
 
   public static final String CENTRAL_INSTANCE_NAME_PROPERTY = "roda.distributed.localinstance.name";
   public static final String DEFAULT_CENTRAL_INSTANCE_NAME = "Central";

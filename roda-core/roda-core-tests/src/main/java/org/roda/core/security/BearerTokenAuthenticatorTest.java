@@ -14,6 +14,8 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertThrows;
 
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 
 import org.mockito.MockedStatic;
 import org.roda.core.RodaCoreFactory;
@@ -57,8 +59,8 @@ public class BearerTokenAuthenticatorTest {
 
     Date tomorrow = new Date(System.currentTimeMillis() + 24 * 60 * 60 * 1000L);
     keyToken = JwtUtils.generateAccessKeyToken(OWNER, tomorrow, ACCESS_KEY_ID);
-    accessToken = JwtUtils.generateAccessToken(OWNER, tomorrow, ACCESS_KEY_ID, null);
-    storeAccessKey(AccessKeyStatus.ACTIVE, keyToken);
+    AccessKey storedAccessKey = storeAccessKey(AccessKeyStatus.ACTIVE, keyToken);
+    accessToken = JwtUtils.generateAccessToken(OWNER, tomorrow, storedAccessKey, null);
     userIsActive(true);
   }
 
@@ -68,13 +70,14 @@ public class BearerTokenAuthenticatorTest {
     userUtility.close();
   }
 
-  private void storeAccessKey(AccessKeyStatus status, String token) throws Exception {
+  private AccessKey storeAccessKey(AccessKeyStatus status, String token) throws Exception {
     AccessKey accessKey = new AccessKey();
     accessKey.setId(ACCESS_KEY_ID);
     accessKey.setUserName(OWNER);
     accessKey.setStatus(status);
     accessKey.setKey(CryptographyUtils.hashTokenSHA256(token));
     when(modelService.retrieveAccessKey(ACCESS_KEY_ID)).thenReturn(accessKey);
+    return accessKey;
   }
 
   private void userIsActive(boolean active) throws Exception {
@@ -83,18 +86,28 @@ public class BearerTokenAuthenticatorTest {
     when(ldapUtility.getUser(OWNER)).thenReturn(user);
   }
 
+  /** Denied on regular requests and on the access key exchange alike. */
   private void assertDenied(String token) {
-    assertThrows(AuthenticationDeniedException.class, () -> BearerTokenAuthenticator.authenticate(token));
+    assertThrows(AuthenticationDeniedException.class, () -> BearerTokenAuthenticator.authenticateAccessToken(token));
+    assertThrows(AuthenticationDeniedException.class,
+      () -> BearerTokenAuthenticator.authenticateForAccessKeyExchange(token));
   }
 
   @Test
   public void activeAccessKeyIsAccepted() throws Exception {
-    assertEquals(BearerTokenAuthenticator.authenticate(keyToken).getId(), OWNER);
+    assertEquals(BearerTokenAuthenticator.authenticateForAccessKeyExchange(keyToken).getId(), OWNER);
+  }
+
+  @Test
+  public void accessKeyIsDeniedOutsideAccessKeyExchange() {
+    assertThrows(AuthenticationDeniedException.class,
+      () -> BearerTokenAuthenticator.authenticateAccessToken(keyToken));
   }
 
   @Test
   public void accessTokenOfActiveAccessKeyIsAccepted() throws Exception {
-    assertEquals(BearerTokenAuthenticator.authenticate(accessToken).getId(), OWNER);
+    assertEquals(BearerTokenAuthenticator.authenticateAccessToken(accessToken).getId(), OWNER);
+    assertEquals(BearerTokenAuthenticator.authenticateForAccessKeyExchange(accessToken).getId(), OWNER);
   }
 
   @Test
@@ -125,5 +138,32 @@ public class BearerTokenAuthenticatorTest {
   public void accessTokenOfRevokedAccessKeyIsDenied() throws Exception {
     storeAccessKey(AccessKeyStatus.REVOKED, keyToken);
     assertDenied(accessToken);
+  }
+
+  @Test
+  public void expiredAccessKeyIsDenied() throws Exception {
+    storeAccessKey(AccessKeyStatus.ACTIVE, keyToken).setExpirationDate(new Date(System.currentTimeMillis() - 1000));
+    assertDenied(keyToken);
+  }
+
+  @Test
+  public void accessTokenOfExpiredAccessKeyIsDenied() throws Exception {
+    storeAccessKey(AccessKeyStatus.ACTIVE, keyToken).setExpirationDate(new Date(System.currentTimeMillis() - 1000));
+    assertDenied(accessToken);
+  }
+
+  @Test
+  public void accessTokenOfRegeneratedAccessKeyIsDenied() throws Exception {
+    storeAccessKey(AccessKeyStatus.ACTIVE, "regenerated-token");
+    assertDenied(accessToken);
+  }
+
+  @Test
+  public void accessTokenWithoutAccessKeyFingerprintIsDenied() throws Exception {
+    Date tomorrow = new Date(System.currentTimeMillis() + 24 * 60 * 60 * 1000L);
+    Map<String, Object> claims = new HashMap<>();
+    claims.put(JwtUtils.CLAIM_TYPE, JwtUtils.TYPE_ACCESS_TOKEN);
+    claims.put(JwtUtils.CLAIM_ACCESS_KEY_ID, ACCESS_KEY_ID);
+    assertDenied(JwtUtils.generateToken(OWNER, tomorrow, claims));
   }
 }

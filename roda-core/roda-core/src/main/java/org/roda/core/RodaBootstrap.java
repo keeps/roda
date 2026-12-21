@@ -36,6 +36,7 @@ public class RodaBootstrap {
       if (!instantiated) {
         ConfigurationManager configurationManager = ConfigurationManager.getInstance();
         RodaCoreFactory.setConfigurationManager(configurationManager);
+        validateApiSecret();
         DirectoryInitializer.getInstance(configurationManager);
         PluginManager pluginManager = PluginManager.instantiatePluginManager(configurationManager);
         pluginManager.getEssentialPluginsClassLoader()
@@ -45,6 +46,19 @@ public class RodaBootstrap {
       }
     } catch (PluginManagerException e) {
       throw new RuntimeException("Unable to instantiating plugin manager. Aborting...", e);
+    }
+  }
+
+  /**
+   * Aborts the start when the configured API secret cannot be used to sign
+   * tokens: it must be fixed, never silently replaced.
+   */
+  private static void validateApiSecret() {
+    try {
+      RodaCoreFactory.validateConfiguredApiSecret();
+    } catch (IllegalStateException e) {
+      LOGGER.error("{} Aborting...", e.getMessage());
+      throw new RuntimeException(e.getMessage() + " Aborting...", e);
     }
   }
 }
