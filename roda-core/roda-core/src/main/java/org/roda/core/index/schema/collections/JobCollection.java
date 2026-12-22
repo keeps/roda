@@ -29,6 +29,7 @@ import org.roda.core.data.v2.jobs.PluginType;
 import org.roda.core.index.IndexingAdditionalInfo;
 import org.roda.core.index.schema.AbstractSolrCollection;
 import org.roda.core.index.schema.CopyField;
+import org.roda.core.index.schema.DynamicField;
 import org.roda.core.index.schema.Field;
 import org.roda.core.index.schema.SolrCollection;
 import org.roda.core.index.utils.SolrUtils;
@@ -95,6 +96,13 @@ public class JobCollection extends AbstractSolrCollection<IndexedJob, Job> {
     fields.add(new Field(RodaConstants.JOB_HAS_SKIPPED, Field.TYPE_BOOLEAN).setStored(false));
     fields.add(new Field(RodaConstants.JOB_ATTACHMENTS, Field.TYPE_STRING).setIndexed(false).setDocValues(false));
 
+    return fields;
+  }
+
+  @Override
+  public List<DynamicField> getDynamicFields() {
+    List<DynamicField> fields = new ArrayList<>(super.getDynamicFields());
+    fields.addAll(SolrCollection.getPermissionDynamicFields(false));
     return fields;
   }
 

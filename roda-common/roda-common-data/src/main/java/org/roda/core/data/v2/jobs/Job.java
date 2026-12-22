@@ -22,6 +22,8 @@ import org.roda.core.data.v2.index.select.SelectedItemsList;
 import org.roda.core.data.v2.ip.HasId;
 import org.roda.core.data.v2.ip.HasInstanceID;
 import org.roda.core.data.v2.ip.HasInstanceName;
+import org.roda.core.data.v2.ip.HasPermissions;
+import org.roda.core.data.v2.ip.Permissions;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -33,7 +35,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 @jakarta.xml.bind.annotation.XmlRootElement(name = RodaConstants.RODA_OBJECT_JOB)
 @JsonInclude(JsonInclude.Include.ALWAYS)
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class Job implements IsModelObject, HasId, HasInstanceID, HasInstanceName {
+public class Job implements IsModelObject, HasId, HasInstanceID, HasInstanceName, HasPermissions {
   @Serial
   private static final long serialVersionUID = 615993757726175203L;
 
@@ -87,6 +89,12 @@ public class Job implements IsModelObject, HasId, HasInstanceID, HasInstanceName
 
   private JobParallelism parallelism;
 
+  // set when the job is created by a restricted user; null means trusted
+  private Boolean restricted = null;
+
+  // null on jobs created before restricted preservation actions
+  private Permissions permissions = null;
+
   public Job() {
     super();
     startDate = new Date();
@@ -113,6 +121,8 @@ public class Job implements IsModelObject, HasId, HasInstanceID, HasInstanceName
     this.instanceName = job.getInstanceName();
     this.attachmentsList = job.getAttachmentsList();
     this.jobUsersDetails = job.getJobUsersDetails();
+    this.restricted = job.getRestricted();
+    this.permissions = job.getPermissions();
   }
 
   @JsonIgnore
@@ -213,6 +223,24 @@ public class Job implements IsModelObject, HasId, HasInstanceID, HasInstanceName
 
   public void setFlushedAt(Date flushedAt) {
     this.flushedAt = flushedAt;
+  }
+
+  public Boolean getRestricted() {
+    return restricted;
+  }
+
+  public void setRestricted(Boolean restricted) {
+    this.restricted = restricted;
+  }
+
+  @Override
+  public Permissions getPermissions() {
+    return permissions;
+  }
+
+  @Override
+  public void setPermissions(Permissions permissions) {
+    this.permissions = permissions;
   }
 
   public JobStats getJobStats() {
@@ -329,7 +357,8 @@ public class Job implements IsModelObject, HasId, HasInstanceID, HasInstanceName
       + endDate + ", state=" + state + ", stateDetails=" + stateDetails + ", priority=" + priority + ", type="
       + parallelism + ", jobStats=" + jobStats + ", plugin=" + plugin + ", pluginType=" + pluginType
       + ", pluginParameters=" + pluginParameters + ", sourceObjects=" + sourceObjects + ", outcomeObjectsClass="
-      + outcomeObjectsClass + ", instanceId=" + instanceId + ", attachmentsList=" + attachmentsList + "]";
+      + outcomeObjectsClass + ", instanceId=" + instanceId + ", attachmentsList=" + attachmentsList + ", restricted="
+      + restricted + ", permissions=" + permissions + "]";
   }
 
   /**
@@ -365,6 +394,8 @@ public class Job implements IsModelObject, HasId, HasInstanceID, HasInstanceName
     newJob.setStateDetails(getStateDetails());
     newJob.setSourceObjects(getSourceObjects());
     newJob.setOutcomeObjectsClass(getOutcomeObjectsClass());
+    newJob.setRestricted(getRestricted());
+    newJob.setPermissions(getPermissions());
     newJob.getJobStats().setCompletionPercentage(getJobStats().getCompletionPercentage());
     newJob.getJobStats().setSourceObjectsBeingProcessed(getJobStats().getSourceObjectsBeingProcessed());
     newJob.getJobStats()

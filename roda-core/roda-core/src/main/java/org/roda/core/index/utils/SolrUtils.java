@@ -1767,6 +1767,9 @@ public class SolrUtils {
   }
 
   public static void setPermissions(Permissions permissions, final SolrInputDocument ret) {
+    if (permissions == null) {
+      return;
+    }
 
     for (Entry<PermissionType, Set<String>> entry : permissions.getUsers().entrySet()) {
       String key = RodaConstants.INDEX_PERMISSION_USERS_PREFIX + entry.getKey();

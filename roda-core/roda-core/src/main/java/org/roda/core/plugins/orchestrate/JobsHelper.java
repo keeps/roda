@@ -47,6 +47,7 @@ import org.roda.core.data.v2.ip.File;
 import org.roda.core.data.v2.ip.IndexedAIP;
 import org.roda.core.data.v2.ip.IndexedFile;
 import org.roda.core.data.v2.ip.IndexedRepresentation;
+import org.roda.core.data.v2.ip.Permissions.PermissionType;
 import org.roda.core.data.v2.ip.Representation;
 import org.roda.core.data.v2.ip.metadata.IndexedPreservationAgent;
 import org.roda.core.data.v2.ip.metadata.IndexedPreservationEvent;
@@ -59,9 +60,11 @@ import org.roda.core.data.v2.jobs.JobStats;
 import org.roda.core.data.v2.ri.RepresentationInformation;
 import org.roda.core.data.v2.risks.Risk;
 import org.roda.core.data.v2.risks.RiskIncidence;
+import org.roda.core.data.v2.user.User;
 import org.roda.core.index.IndexService;
 import org.roda.core.index.utils.IterableIndexResult;
 import org.roda.core.model.ModelService;
+import org.roda.core.model.utils.UserUtility;
 import org.roda.core.plugins.Plugin;
 import org.roda.core.plugins.PluginException;
 import org.roda.core.plugins.PluginHelper;
@@ -86,8 +89,80 @@ public final class JobsHelper {
 
   private static final String LINE_SEPARATOR = System.lineSeparator();
 
+  public static final String CREATE_JOB = RodaConstants.PERMISSION_METHOD_CREATE_JOB;
+  private static final String RESTRICTED_PLUGINS_PROPERTY = "core.plugins.restricted[]";
+
   private JobsHelper() {
     // do nothing
+  }
+
+  /**
+   * Whether the user may only start the preservation actions given to them
+   * (roles {@code job.create.<alias>}), and only on the records where they hold
+   * the permission each action needs. Administrators and users who can create
+   * any job are not restricted.
+   */
+  public static boolean isRestricted(User user) {
+    if (UserUtility.isAdministrator(user) || hasRoleOf(user, CREATE_JOB)) {
+      return false;
+    }
+    return aliases().stream().anyMatch(alias -> hasRoleOf(user, createJobMethod(alias)));
+  }
+
+  /**
+   * The aliases of the preservation actions that can be given to restricted
+   * users.
+   */
+  public static List<String> aliases() {
+    return RodaCoreFactory.getRodaConfigurationAsList(RESTRICTED_PLUGINS_PROPERTY);
+  }
+
+  /**
+   * The alias whose plugin is the given class, or {@code null} if that plugin
+   * can't be given to restricted users.
+   */
+  public static String aliasOf(String pluginClass) {
+    if (pluginClass == null) {
+      return null;
+    }
+    return aliases().stream()
+      .filter(alias -> pluginClass.equals(pluginOf(alias)))
+      .findFirst().orElse(null);
+  }
+
+  /**
+   * The plugin class of the action with this alias, or {@code null} if it isn't
+   * configured.
+   */
+  public static String pluginOf(String alias) {
+    return RodaCoreFactory.getRodaConfigurationAsString(RESTRICTED_PLUGINS_PROPERTY + "." + alias + ".plugin");
+  }
+
+  /**
+   * The role that allows a user to run the action with this alias, or
+   * {@code null} if it isn't configured.
+   */
+  public static String roleOf(String alias) {
+    List<String> roles = RodaCoreFactory.getRodaConfigurationAsList("core.roles." + createJobMethod(alias));
+    return roles.isEmpty() ? null : roles.get(0);
+  }
+
+  /**
+   * The permission a restricted user must hold on each record to run the action
+   * with this alias, or {@code null} if it isn't configured.
+   */
+  public static PermissionType requiredPermission(String alias) {
+    String value = RodaCoreFactory.getRodaConfigurationAsString("core.permissions." + createJobMethod(alias));
+    return value == null ? null : PermissionType.valueOf(value.trim());
+  }
+
+  private static String createJobMethod(String alias) {
+    return CREATE_JOB + "(" + alias + ")";
+  }
+
+  private static boolean hasRoleOf(User user, String method) {
+    return RodaCoreFactory.getRodaConfigurationAsList("core.roles." + method).stream()
+      .anyMatch(user.getAllRoles()::contains);
   }
 
   /**
