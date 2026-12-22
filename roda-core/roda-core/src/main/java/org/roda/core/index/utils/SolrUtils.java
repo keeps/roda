@@ -354,7 +354,7 @@ public class SolrUtils {
     query.setSorts(parseSorter(findRequest.getSorter()));
     query.setStart(findRequest.getSublist().getFirstElementIndex());
     query.setRows(findRequest.getSublist().getMaximumElementCount());
-    query.setFields(parseFieldsToReturn(findRequest));
+    query.setFields(parseFieldsToReturn(findRequest, query));
     parseAndConfigureFacets(findRequest.getFacets(), query);
     if (hasPermissionFilters(classToRetrieve) && !hasNestedDocumentsFilter(findRequest.getFilter(), classToRetrieve)) {
       query.addFilterQuery(getFilterQueries(user, findRequest.isOnlyActive(), classToRetrieve));
@@ -416,18 +416,20 @@ public class SolrUtils {
    * "Internal" helper methods
    * ____________________________________________________________________________________________________________________
    */
-  private static String[] parseFieldsToReturn(FindRequest findRequest) throws RequestNotValidException {
+  private static String[] parseFieldsToReturn(FindRequest findRequest, SolrQuery query)
+    throws RequestNotValidException {
     if (findRequest.getChildren()) {
       List<String> fieldsToReturn = new ArrayList<>(findRequest.getFieldsToReturn());
 
-      fieldsToReturn.add(parseChildTransformer(findRequest));
+      fieldsToReturn.add(parseChildTransformer(findRequest, query));
       return fieldsToReturn.toArray(new String[0]);
     }
 
     return findRequest.getFieldsToReturn().toArray(new String[0]);
   }
 
-  private static String parseChildTransformer(FindRequest findRequest) throws RequestNotValidException {
+  private static String parseChildTransformer(FindRequest findRequest, SolrQuery query)
+    throws RequestNotValidException {
     String childrenFilter = findRequest.getChildrenFilter() != null ? parseFilter(findRequest.getChildrenFilter())
       : null;
 
@@ -439,20 +441,22 @@ public class SolrUtils {
         ? findRequest.getChildrenFieldsToReturn().stream().filter(Objects::nonNull).collect(Collectors.joining(", "))
         : null;
 
-    return buildChildDocTransformerString(childrenFl, childrenLimit, childrenFilter);
+    return buildChildDocTransformerString(query, childrenFl, childrenLimit, childrenFilter);
   }
 
-  private static String buildChildDocTransformerString(String fl, String limit, String childFilter) {
+  private static String buildChildDocTransformerString(SolrQuery query, String fl, String limit, String childFilter) {
     StringBuilder sb = new StringBuilder("[child");
 
     if (fl != null) {
-      sb.append(" fl=").append(fl);
+      query.set("childFl", fl);
+      sb.append(" fl=$childFl");
     }
     if (limit != null) {
       sb.append(" limit=").append(limit);
     }
     if (childFilter != null) {
-      sb.append(" childFilter=").append(childFilter);
+      query.set("childFilter", childFilter);
+      sb.append(" childFilter=$childFilter");
     }
 
     sb.append(']');
