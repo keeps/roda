@@ -1732,6 +1732,56 @@ public class TransactionalStorageServiceTest extends AbstractStorageServiceTest<
     transactionManager.endTransaction(context7.transactionLog().getId());
   }
 
+  @Test
+  public void testImportBinaryVersionIsCommitted() throws RODAException, IOException {
+    // 1) create container and binary in main storage (committed)
+    TransactionalContext context1 = transactionManager.beginTestTransaction(mainStorage);
+    StorageService storage1 = context1.transactionalStorageService();
+    final StoragePath containerStoragePath = StorageTestUtils.generateRandomContainerStoragePath();
+    storage1.createContainer(containerStoragePath);
+    final StoragePath binaryStoragePath = StorageTestUtils.generateRandomResourceStoragePathUnder(containerStoragePath);
+    storage1.createBinary(binaryStoragePath, new RandomMockContentPayload(), false);
+    transactionManager.endTransaction(context1.transactionLog().getId());
+
+    // 2) create another storage, with history, holding the same binary and one version
+    Path otherBasePath = Files.createTempDirectory(basePath.getParent(), "other").resolve("storage");
+    FileStorageService otherStorage = new FileStorageService(otherBasePath);
+    otherStorage.createContainer(containerStoragePath);
+    final ContentPayload originalPayload = new RandomMockContentPayload();
+    otherStorage.createBinary(binaryStoragePath, originalPayload, false);
+    Map<String, String> properties = new HashMap<>();
+    properties.put(RodaConstants.VERSION_ACTION, RodaConstants.VersionAction.UPDATED.toString());
+    properties.put(RodaConstants.VERSION_MESSAGE, "v1");
+    otherStorage.updateBinaryContent(binaryStoragePath, new RandomMockContentPayload(), false, false, true,
+      properties);
+    BinaryVersion otherVersion;
+    try (CloseableIterable<BinaryVersion> otherVersions = otherStorage.listBinaryVersions(binaryStoragePath)) {
+      otherVersion = otherVersions.iterator().next();
+    }
+
+    // 3) import the version through a transaction and commit it
+    TransactionalContext context3 = transactionManager.beginTestTransaction(mainStorage);
+    StorageService storage3 = context3.transactionalStorageService();
+    storage3.importBinaryVersion(otherStorage, binaryStoragePath, otherVersion.getId());
+    transactionManager.endTransaction(context3.transactionLog().getId());
+
+    // 4) the version must now exist in main storage
+    List<String> mainVersionIds = new ArrayList<>();
+    try (CloseableIterable<BinaryVersion> mainVersions = mainStorage.listBinaryVersions(binaryStoragePath)) {
+      mainVersions.forEach(version -> mainVersionIds.add(version.getId()));
+    }
+    assertTrue("Imported version was not committed to main storage", mainVersionIds.contains(otherVersion.getId()));
+    BinaryVersion mainVersion = mainStorage.getBinaryVersion(binaryStoragePath, otherVersion.getId());
+    assertTrue(IOUtils.contentEquals(originalPayload.createInputStream(),
+      mainVersion.getBinary().getContent().createInputStream()));
+
+    // 5) cleanup
+    FSUtils.deletePath(otherBasePath.getParent());
+    TransactionalContext context5 = transactionManager.beginTestTransaction(mainStorage);
+    context5.transactionalStorageService().deleteContainer(containerStoragePath);
+    transactionManager.endTransaction(context5.transactionLog().getId());
+  }
+
   @Override
   @Test
   public void testBinaryVersions() throws RODAException, IOException {

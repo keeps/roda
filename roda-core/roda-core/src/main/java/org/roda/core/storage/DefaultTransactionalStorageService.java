@@ -594,7 +594,7 @@ public class DefaultTransactionalStorageService implements TransactionalStorageS
     TransactionalStoragePathOperationLog updateBinaryOperation = registerOperation(storagePath, OperationType.UPDATE);
     copyToStagingStorageService(mainStorageService, storagePath);
     try {
-      importBinaryVersion(mainStorageService, storagePath, version);
+      stagingStorageService.importBinaryVersion(mainStorageService, storagePath, version);
       try {
         Binary ret = stagingStorageService.revertBinaryVersion(storagePath, version, properties);
         if (ret.getPreviousVersionId() != null) {
@@ -619,7 +619,7 @@ public class DefaultTransactionalStorageService implements TransactionalStorageS
       version);
     copyToStagingStorageService(mainStorageService, storagePath);
     try {
-      importBinaryVersion(mainStorageService, storagePath, version);
+      stagingStorageService.importBinaryVersion(mainStorageService, storagePath, version);
       try {
         stagingStorageService.deleteBinaryVersion(storagePath, version);
         updateOperationState(operationLog, OperationState.SUCCESS);
@@ -675,7 +675,16 @@ public class DefaultTransactionalStorageService implements TransactionalStorageS
   public void importBinaryVersion(StorageService fromService, StoragePath storagePath, String version)
     throws AlreadyExistsException, GenericException, RequestNotValidException, AuthorizationDeniedException,
     NotFoundException {
-    stagingStorageService.importBinaryVersion(fromService, storagePath, version);
+    TransactionalStoragePathOperationLog operationLog = registerOperation(storagePath, OperationType.CREATE_OR_UPDATE,
+      null, version);
+    try {
+      stagingStorageService.importBinaryVersion(fromService, storagePath, version);
+      updateOperationState(operationLog, OperationState.SUCCESS);
+    } catch (AlreadyExistsException | GenericException | RequestNotValidException | AuthorizationDeniedException
+      | NotFoundException e) {
+      updateOperationState(operationLog, OperationState.FAILURE);
+      throw e;
+    }
   }
 
   private Map<StoragePathVersion, List<TransactionStoragePathConsolidatedOperation>> consolidateAndRegisterLogs()
