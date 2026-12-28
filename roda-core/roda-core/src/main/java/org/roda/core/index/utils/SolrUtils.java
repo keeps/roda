@@ -130,6 +130,8 @@ import org.roda.core.data.v2.ip.TransferredResource;
 import org.roda.core.data.v2.ip.metadata.DescriptiveMetadata;
 import org.roda.core.data.v2.ip.metadata.OtherMetadata;
 import org.roda.core.data.v2.ip.metadata.TechnicalMetadata;
+import org.roda.core.data.v2.jobs.IndexedJob;
+import org.roda.core.data.v2.jobs.IndexedReport;
 import org.roda.core.data.v2.ri.RelationObjectType;
 import org.roda.core.data.v2.ri.RepresentationInformationRelation;
 import org.roda.core.data.v2.user.User;
@@ -139,6 +141,7 @@ import org.roda.core.index.schema.SolrCollectionRegistry;
 import org.roda.core.model.ModelService;
 import org.roda.core.model.utils.ModelUtils;
 import org.roda.core.model.utils.UserUtility;
+import org.roda.core.plugins.orchestrate.JobsHelper;
 import org.roda.core.storage.Binary;
 import org.roda.core.storage.utils.RODAInstanceUtils;
 import org.roda.core.util.IdUtils;
@@ -156,6 +159,8 @@ import dev.failsafe.Fallback;
  * @author Sébastien Leroux <sleroux@keep.pt>
  */
 public class SolrUtils {
+  private static final int MAX_VISIBLE_JOBS = 10000;
+
   public static final String COMMON = "common";
   public static final String CONF = "conf";
   public static final String SCHEMA = "managed-schema.xml";
@@ -314,9 +319,10 @@ public class SolrUtils {
     SolrQuery query = new SolrQuery();
     query.setParam("q.op", DEFAULT_QUERY_PARSER_OPERATOR);
     query.setQuery(parseFilter(filter));
-    if (hasPermissionFilters(classToRetrieve)) {
+    if (hasPermissionFilters(classToRetrieve, user)) {
       query.addFilterQuery(getFilterQueries(user, justActive, classToRetrieve));
     }
+    addVisibleJobsFilter(index, query, classToRetrieve, user);
 
     query.set(CursorMarkParams.CURSOR_MARK_PARAM, cursorMark);
     query.setRows(pageSize);
@@ -363,9 +369,11 @@ public class SolrUtils {
     query.setRows(findRequest.getSublist().getMaximumElementCount());
     query.setFields(parseFieldsToReturn(findRequest));
     parseAndConfigureFacets(findRequest.getFacets(), query);
-    if (hasPermissionFilters(classToRetrieve) && !hasNestedDocumentsFilter(findRequest.getFilter(), classToRetrieve)) {
+    if (hasPermissionFilters(classToRetrieve, user)
+      && !hasNestedDocumentsFilter(findRequest.getFilter(), classToRetrieve)) {
       query.addFilterQuery(getFilterQueries(user, findRequest.isOnlyActive(), classToRetrieve));
     }
+    addVisibleJobsFilter(index, query, classToRetrieve, user);
 
     if (hasNestedDocumentsFilter(findRequest.getFilter(), classToRetrieve)) {
       ChildOfFilterParameter childOfFilter = (ChildOfFilterParameter) findRequest.getFilter().getParameters()
@@ -493,8 +501,32 @@ public class SolrUtils {
     return "nullPolicy=" + nullPolicyEnum.toString();
   }
 
-  private static <T> boolean hasPermissionFilters(Class<T> resultClass) {
-    return HasPermissionFilters.class.isAssignableFrom(resultClass);
+  private static <T> void addVisibleJobsFilter(SolrClient index, SolrQuery query, Class<T> resultClass, User user)
+    throws GenericException {
+    if (!IndexedReport.class.equals(resultClass) || user == null || !JobsHelper.isRestricted(user)) {
+      return;
+    }
+    SolrQuery jobsQuery = new SolrQuery("*:*");
+    jobsQuery.addFilterQuery(getFilterQueryPermissions(user).toString());
+    jobsQuery.setFields(RodaConstants.INDEX_UUID);
+    jobsQuery.setSort(RodaConstants.JOB_START_DATE, SolrQuery.ORDER.desc);
+    jobsQuery.setRows(MAX_VISIBLE_JOBS);
+    try {
+      List<String> jobIds = new ArrayList<>();
+      for (SolrDocument doc : index.query(SolrCollectionRegistry.getIndexName(IndexedJob.class), jobsQuery)
+        .getResults()) {
+        jobIds.add(objectToString(doc.get(RodaConstants.INDEX_UUID), null));
+      }
+      query.addFilterQuery(jobIds.isEmpty() ? "-*:*"
+        : "{!terms f=" + RodaConstants.JOB_REPORT_JOB_ID + "}" + String.join(",", jobIds));
+    } catch (SolrServerException | IOException | SolrException | NotSupportedException e) {
+      throw new GenericException("Could not find the jobs the user can see", e);
+    }
+  }
+
+  private static <T> boolean hasPermissionFilters(Class<T> resultClass, User user) {
+    return HasPermissionFilters.class.isAssignableFrom(resultClass)
+      || (IndexedJob.class.equals(resultClass) && user != null && JobsHelper.isRestricted(user));
   }
 
   /**
@@ -1767,6 +1799,9 @@ public class SolrUtils {
   }
 
   public static void setPermissions(Permissions permissions, final SolrInputDocument ret) {
+    if (permissions == null) {
+      return;
+    }
 
     for (Entry<PermissionType, Set<String>> entry : permissions.getUsers().entrySet()) {
       String key = RodaConstants.INDEX_PERMISSION_USERS_PREFIX + entry.getKey();
@@ -1876,9 +1911,10 @@ public class SolrUtils {
     query.setQuery(fieldQuery.toString());
     // only the facet is used
     query.setRows(0);
-    if (hasPermissionFilters(classToRetrieve)) {
+    if (hasPermissionFilters(classToRetrieve, user)) {
       query.addFilterQuery(getFilterQueries(user, justActive, classToRetrieve));
     }
+    addVisibleJobsFilter(index, query, classToRetrieve, user);
     parseAndConfigureFacets(new Facets(new SimpleFacetParameter(field)), query);
     List<String> suggestions = new ArrayList<>();
     try {

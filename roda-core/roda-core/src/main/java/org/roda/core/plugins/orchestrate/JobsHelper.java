@@ -14,10 +14,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.roda.core.RodaCoreFactory;
@@ -33,6 +36,8 @@ import org.roda.core.data.exceptions.NotFoundException;
 import org.roda.core.data.exceptions.RODAException;
 import org.roda.core.data.exceptions.RequestNotValidException;
 import org.roda.core.data.v2.IsRODAObject;
+import org.roda.core.data.v2.LiteOptionalWithCause;
+import org.roda.core.data.v2.LiteRODAObject;
 import org.roda.core.data.v2.index.IsIndexed;
 import org.roda.core.data.v2.index.filter.Filter;
 import org.roda.core.data.v2.index.filter.NotSimpleFilterParameter;
@@ -47,6 +52,8 @@ import org.roda.core.data.v2.ip.File;
 import org.roda.core.data.v2.ip.IndexedAIP;
 import org.roda.core.data.v2.ip.IndexedFile;
 import org.roda.core.data.v2.ip.IndexedRepresentation;
+import org.roda.core.data.v2.ip.Permissions;
+import org.roda.core.data.v2.ip.Permissions.PermissionType;
 import org.roda.core.data.v2.ip.Representation;
 import org.roda.core.data.v2.ip.metadata.IndexedPreservationAgent;
 import org.roda.core.data.v2.ip.metadata.IndexedPreservationEvent;
@@ -59,13 +66,17 @@ import org.roda.core.data.v2.jobs.JobStats;
 import org.roda.core.data.v2.ri.RepresentationInformation;
 import org.roda.core.data.v2.risks.Risk;
 import org.roda.core.data.v2.risks.RiskIncidence;
+import org.roda.core.data.v2.user.User;
 import org.roda.core.index.IndexService;
 import org.roda.core.index.utils.IterableIndexResult;
+import org.roda.core.model.LiteRODAObjectFactory;
 import org.roda.core.model.ModelService;
+import org.roda.core.model.utils.UserUtility;
 import org.roda.core.plugins.Plugin;
 import org.roda.core.plugins.PluginException;
 import org.roda.core.plugins.PluginHelper;
 import org.roda.core.plugins.base.maintenance.reindex.ReindexRodaEntityPlugin;
+import org.roda.core.security.ObjectAccess;
 import org.roda.core.storage.fs.FSUtils;
 import org.roda.core.storage.utils.RODAInstanceUtils;
 import org.slf4j.Logger;
@@ -86,8 +97,178 @@ public final class JobsHelper {
 
   private static final String LINE_SEPARATOR = System.lineSeparator();
 
+  public static final String CREATE_JOB = RodaConstants.PERMISSION_METHOD_CREATE_JOB;
+  private static final String RESTRICTED_PLUGINS_PROPERTY = "core.plugins.restricted[]";
+
   private JobsHelper() {
     // do nothing
+  }
+
+  /**
+   * Whether the user may only start the preservation actions given to them
+   * (roles {@code job.create.<alias>}), and only on the records where they hold
+   * the permission each action needs. Administrators and users who can create
+   * any job are not restricted.
+   */
+  public static boolean isRestricted(User user) {
+    if (UserUtility.isAdministrator(user) || hasRoleOf(user, CREATE_JOB)) {
+      return false;
+    }
+    return !aliasesOf(user).isEmpty();
+  }
+
+  /**
+   * The aliases of the preservation actions the user was given, directly or
+   * through a group.
+   */
+  public static List<String> aliasesOf(User user) {
+    return aliases().stream().filter(alias -> hasRoleOf(user, createJobMethod(alias))).collect(Collectors.toList());
+  }
+
+  /**
+   * The plugin classes of the preservation actions the user was given.
+   */
+  public static Set<String> pluginsOf(User user) {
+    return aliasesOf(user).stream().map(JobsHelper::pluginOf).filter(Objects::nonNull).collect(Collectors.toSet());
+  }
+
+  /**
+   * The aliases of the preservation actions that can be given to restricted
+   * users.
+   */
+  public static List<String> aliases() {
+    return RodaCoreFactory.getRodaConfigurationAsList(RESTRICTED_PLUGINS_PROPERTY);
+  }
+
+  /**
+   * The alias whose plugin is the given class, or {@code null} if that plugin
+   * can't be given to restricted users.
+   */
+  public static String aliasOf(String pluginClass) {
+    if (pluginClass == null) {
+      return null;
+    }
+    return aliases().stream()
+      .filter(alias -> pluginClass.equals(pluginOf(alias)))
+      .findFirst().orElse(null);
+  }
+
+  /**
+   * The plugin class of the action with this alias, or {@code null} if it isn't
+   * configured.
+   */
+  public static String pluginOf(String alias) {
+    return RodaCoreFactory.getRodaConfigurationAsString(RESTRICTED_PLUGINS_PROPERTY + "." + alias + ".plugin");
+  }
+
+  /**
+   * The role that allows a user to run the action with this alias, or
+   * {@code null} if it isn't configured.
+   */
+  public static String roleOf(String alias) {
+    List<String> roles = RodaCoreFactory.getRodaConfigurationAsList("core.roles." + createJobMethod(alias));
+    return roles.isEmpty() ? null : roles.get(0);
+  }
+
+  /**
+   * The permission a restricted user must hold on each record to run the action
+   * with this alias, or {@code null} if it isn't configured.
+   */
+  public static PermissionType requiredPermission(String alias) {
+    String value = RodaCoreFactory.getRodaConfigurationAsString("core.permissions." + createJobMethod(alias));
+    return value == null ? null : PermissionType.valueOf(value.trim());
+  }
+
+  /**
+   * The permissions of a job created by a restricted user: the user can read and
+   * update it, and the user's groups can read it.
+   */
+  public static Permissions creatorPermissions(User user) {
+    Permissions permissions = new Permissions();
+    permissions.setUserPermissions(user.getName(), EnumSet.of(PermissionType.READ, PermissionType.UPDATE));
+    for (String group : user.getGroups()) {
+      permissions.setGroupPermissions(group, EnumSet.of(PermissionType.READ));
+    }
+    return permissions;
+  }
+
+  /**
+   * The user a restricted job runs for, as they are now, or {@code null} if the
+   * job isn't restricted.
+   */
+  public static User restrictedCreator(ModelService model, Job job)
+    throws GenericException, AuthorizationDeniedException {
+    if (!Boolean.TRUE.equals(job.getRestricted())) {
+      return null;
+    }
+    User creator = model.retrieveUser(job.getUsername());
+    if (creator == null || creator.getName() == null) {
+      throw new AuthorizationDeniedException("The user who created the restricted job was not found");
+    }
+    return creator;
+  }
+
+  /**
+   * Replaces the records the creator of a restricted job can't use with
+   * failures, which the plugin reports like any record it could not load.
+   */
+  public static List<LiteOptionalWithCause> refuseNotAllowed(ModelService model, Job job, User creator,
+    List<LiteOptionalWithCause> block) {
+    if (creator == null) {
+      return block;
+    }
+    PermissionType needed = requiredPermission(aliasOf(job.getPlugin()));
+    Map<String, Boolean> allowedByAIP = new HashMap<>();
+    List<LiteOptionalWithCause> checked = new ArrayList<>(block.size());
+    for (LiteOptionalWithCause item : block) {
+      Optional<LiteRODAObject> lite = item.getLite();
+      if (lite.isEmpty()) {
+        checked.add(item);
+        continue;
+      }
+      String aipId = aipIdOf(lite.get());
+      if (needed != null && aipId != null
+        && allowedByAIP.computeIfAbsent(aipId, id -> allowsOnAIP(model, creator, id, needed))) {
+        checked.add(item);
+      } else {
+        String message = aipId == null ? "This action can't run on " + lite.get().getInfo()
+          : "The user '" + creator.getName() + "' doesn't have " + needed + " permission on AIP '" + aipId + "'";
+        checked.add(LiteOptionalWithCause.refused(lite.get(), AuthorizationDeniedException.class.getName(), message));
+      }
+    }
+    return checked;
+  }
+
+  private static String aipIdOf(LiteRODAObject lite) {
+    String[] parts = lite.getInfo().split(LiteRODAObjectFactory.SEPARATOR_REGEX);
+    boolean underAIP = parts[0].equals(AIP.class.getName()) || parts[0].equals(Representation.class.getName())
+      || parts[0].equals(File.class.getName());
+    if (!underAIP || parts.length < 2) {
+      return null;
+    }
+    try {
+      return LiteRODAObjectFactory.decodeId(parts[1]);
+    } catch (GenericException e) {
+      return null;
+    }
+  }
+
+  private static boolean allowsOnAIP(ModelService model, User user, String aipId, PermissionType needed) {
+    try {
+      return ObjectAccess.allows(user, model.retrieveAIP(aipId), needed);
+    } catch (RODAException e) {
+      LOGGER.warn("Could not check the permissions of AIP '{}': {}", aipId, e.getMessage());
+      return false;
+    }
+  }
+
+  private static String createJobMethod(String alias) {
+    return CREATE_JOB + "(" + alias + ")";
+  }
+
+  private static boolean hasRoleOf(User user, String method) {
+    return RodaCoreFactory.getRodaConfigurationAsList("core.roles." + method).stream()
+      .anyMatch(user.getAllRoles()::contains);
   }
 
   /**

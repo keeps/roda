@@ -38,6 +38,7 @@ import org.roda.core.data.v2.index.select.SelectedItemsAll;
 import org.roda.core.data.v2.index.select.SelectedItemsFilter;
 import org.roda.core.data.v2.index.select.SelectedItemsList;
 import org.roda.core.data.v2.index.select.SelectedItemsNone;
+import org.roda.core.data.v2.ip.Permissions;
 import org.roda.core.data.v2.jobs.JobUserDetails;
 import org.roda.core.data.v2.jobs.PluginState;
 import org.roda.core.data.v2.jobs.Report;
@@ -80,6 +81,8 @@ public final class JobEntityMapper {
     entity.setStartDate(model.getStartDate() == null ? new Date() : model.getStartDate());
     entity.setEndDate(model.getEndDate());
     entity.setFlushedAt(model.getFlushedAt());
+    entity.setRestricted(model.getRestricted());
+    entity.setPermissions(model.getPermissions() == null ? null : JsonUtils.getJsonFromObject(model.getPermissions()));
 
     SelectedItems<?> source = model.getSourceObjects();
     entity.setSourceSelection(sourceSelection(source));
@@ -203,6 +206,9 @@ public final class JobEntityMapper {
     model.setStartDate(plainDate(entity.getStartDate()));
     model.setEndDate(plainDate(entity.getEndDate()));
     model.setFlushedAt(plainDate(entity.getFlushedAt()));
+    model.setRestricted(entity.getRestricted());
+    model.setPermissions(
+      entity.getPermissions() == null ? null : JsonUtils.getObjectFromJson(entity.getPermissions(), Permissions.class));
     model.setSourceObjects(toSelectedItems(entity, children.sourceObjectIds()));
 
     if (stats != null) {

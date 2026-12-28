@@ -63,12 +63,17 @@ public class TransactionalModelOperationRegistry {
   private final TransactionLog transaction;
   private final TransactionLogService transactionLogService;
   private final ModelService mainModelService;
+  private TransactionPermissionGuard permissionGuard;
 
   public TransactionalModelOperationRegistry(TransactionLog transaction, TransactionLogService transactionLogService,
     ModelService mainModelService) {
     this.transaction = transaction;
     this.transactionLogService = transactionLogService;
     this.mainModelService = mainModelService;
+  }
+
+  public void setPermissionGuard(TransactionPermissionGuard permissionGuard) {
+    this.permissionGuard = permissionGuard;
   }
 
   public TransactionalModelOperationLog registerCreateOperationForAIP(String aipID)
@@ -495,6 +500,9 @@ public class TransactionalModelOperationRegistry {
       // TODO: add a configuration to allow logging the read operation for debugging
       // purposes
       return null;
+    }
+    if (permissionGuard != null) {
+      permissionGuard.checkWrite(liteInfo, operation);
     }
     try {
       LOGGER.debug("[transactionId:{}] Registering operation {} for liteInfo {}", transaction.getId(), operation,

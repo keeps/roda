@@ -1070,6 +1070,11 @@ public class AipActions extends AbstractActionable<IndexedAIP> {
     return aipActionableBundle;
   }
 
+  @Override
+  protected boolean startsPreservationActions(Action<IndexedAIP> action) {
+    return AipAction.NEW_PROCESS.equals(action);
+  }
+
   public enum AipAction implements Action<IndexedAIP> {
     NEW_CHILD_AIP_BELOW(RodaConstants.PERMISSION_METHOD_CREATE_AIP_BELOW),
     NEW_CHILD_AIP_TOP(RodaConstants.PERMISSION_METHOD_CREATE_AIP_TOP), DOWNLOAD(),

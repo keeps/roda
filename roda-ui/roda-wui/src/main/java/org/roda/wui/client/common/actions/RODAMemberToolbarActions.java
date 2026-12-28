@@ -30,7 +30,7 @@ public class RODAMemberToolbarActions extends AbstractActionable<RODAMember> {
 
   private static final Set<RODAMemberAction> POSSIBLE_ACTIONS_ON_GROUP = new HashSet<>(
     Arrays.asList(RODAMemberAction.EDIT, RODAMemberAction.EDIT_PERMISSIONS, RODAMemberAction.REMOVE,
-      RODAMemberAction.ADD_NEW_MEMBER));
+      RODAMemberAction.ADD_NEW_MEMBER, RODAMemberAction.ADD_PRESERVATION_ACTIONS));
 
   private static final RODAMemberToolbarActions GENERAL_INSTANCE = new RODAMemberToolbarActions();
 
@@ -68,6 +68,7 @@ public class RODAMemberToolbarActions extends AbstractActionable<RODAMember> {
           || (action.equals(RODAMemberAction.ACTIVATE) && !object.isActive())
           || (action.equals(RODAMemberAction.REMOVE) || (action.equals(RODAMemberAction.CHANGE_PASSWORD))
             || (action.equals(RODAMemberAction.EDIT) || action.equals(RODAMemberAction.EDIT_PERMISSIONS)
+              || action.equals(RODAMemberAction.ADD_PRESERVATION_ACTIONS)
               || (action.equals(RODAMemberAction.ADD_NEW_GROUP) && object.isUser())
               || (action.equals(RODAMemberAction.NEW_ACCESS_KEY) && object.isUser()))),
         CanActResult.Reason.CONTEXT, messages.reasonCantActOnUser());
@@ -95,6 +96,8 @@ public class RODAMemberToolbarActions extends AbstractActionable<RODAMember> {
       RODAMemberActions.addNewMember(object, callback);
     } else if (action.equals(RODAMemberAction.EDIT_PERMISSIONS)) {
       RODAMemberActions.editPermissions(object, callback);
+    } else if (action.equals(RODAMemberAction.ADD_PRESERVATION_ACTIONS)) {
+      RODAMemberActions.addPreservationActions(object, callback);
     } else if (action.equals(RODAMemberAction.CHANGE_PASSWORD)) {
       RODAMemberActions.changePassword(object, callback);
     } else {
@@ -123,6 +126,8 @@ public class RODAMemberToolbarActions extends AbstractActionable<RODAMember> {
       ActionImpact.UPDATED, "btn-user");
     actionableGroup.addButton(messages.editButton(), RODAMemberAction.EDIT_PERMISSIONS, ActionImpact.UPDATED,
       "btn-edit");
+    actionableGroup.addButton(messages.addButton(), RODAMemberAction.ADD_PRESERVATION_ACTIONS, ActionImpact.UPDATED,
+      "btn-plus");
     actionableGroup.addButton(messages.editUserRemove(), RODAMemberAction.REMOVE, ActionImpact.DESTROYED, "btn-ban");
 
     actionableBundle.addGroup(actionableGroup);

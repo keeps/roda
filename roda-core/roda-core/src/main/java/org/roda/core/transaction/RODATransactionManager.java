@@ -19,15 +19,18 @@ import org.roda.core.data.common.RodaConstants;
 import org.roda.core.data.exceptions.AuthorizationDeniedException;
 import org.roda.core.data.exceptions.GenericException;
 import org.roda.core.data.exceptions.NotFoundException;
+import org.roda.core.data.exceptions.RODAException;
 import org.roda.core.data.exceptions.RequestNotValidException;
 import org.roda.core.data.v2.IsRODAObject;
 import org.roda.core.data.v2.LiteOptionalWithCause;
 import org.roda.core.data.v2.jobs.Report;
+import org.roda.core.data.v2.user.User;
 import org.roda.core.entity.transaction.TransactionLog;
 import org.roda.core.model.ModelService;
 import org.roda.core.plugins.Plugin;
 import org.roda.core.plugins.PluginException;
 import org.roda.core.plugins.PluginHelper;
+import org.roda.core.plugins.orchestrate.JobsHelper;
 import org.roda.core.storage.DefaultTransactionalStorageService;
 import org.roda.core.storage.StorageService;
 import org.roda.core.storage.TransactionalStorageService;
@@ -93,11 +96,22 @@ public class RODATransactionManager {
       IdUtils.createUUID());
     plugin.getParameterValues().put(RodaConstants.PLUGIN_PARAMS_LOCK_REQUEST_UUID, requestUUID);
 
+    User restrictedCreator;
+    try {
+      restrictedCreator = JobsHelper.restrictedCreator(mainModelService, PluginHelper.getJob(plugin, mainModelService));
+    } catch (RODAException e) {
+      throw new PluginException("Failed to check who the job runs for", e);
+    }
+
     TransactionalContext context;
     try {
       context = beginTransaction(TransactionLog.TransactionRequestType.JOB, UUID.fromString(requestUUID));
     } catch (RODATransactionException e) {
       throw new PluginException("Failed to begin transaction for plugin execution", e);
+    }
+    if (restrictedCreator != null) {
+      context.transactionalModelService()
+        .setPermissionGuard(new TransactionPermissionGuard(restrictedCreator, mainModelService));
     }
 
     UUID transactionId = context.transactionLog().getId();

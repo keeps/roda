@@ -63,6 +63,18 @@ public class LiteOptionalWithCause implements Serializable {
     return new LiteOptionalWithCause(Optional.ofNullable(value), DEFAULT_EXCEPTION_CLASS, DEFAULT_EXCEPTION_MESSAGE);
   }
 
+  /**
+   * An object that must not be processed. Unlike {@link #empty}, it keeps the
+   * object so the failure can be reported against it.
+   */
+  public static LiteOptionalWithCause refused(LiteRODAObject value, String exceptionClass, String exceptionMessage) {
+    return new LiteOptionalWithCause(Optional.of(value), exceptionClass, exceptionMessage);
+  }
+
+  public boolean isRefused() {
+    return getLite().isPresent() && !DEFAULT_EXCEPTION_CLASS.equals(exceptionClass);
+  }
+
   @Override
   public int hashCode() {
     final int prime = 31;

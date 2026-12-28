@@ -59,6 +59,15 @@ public class ControllerAssistant {
     }
   }
 
+  public void checkRoles(final User user, final String qualifier) throws AuthorizationDeniedException {
+    try {
+      UserUtility.checkRoles(user, this.getClass(), qualifier);
+    } catch (final AuthorizationDeniedException e) {
+      registerAction(user, LogEntryState.UNAUTHORIZED);
+      throw e;
+    }
+  }
+
   public <T extends IsIndexed> void checkObjectPermissions(final User user, T obj) throws AuthorizationDeniedException {
     checkObjectPermissions(user, obj, null);
   }

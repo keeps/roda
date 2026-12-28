@@ -26,6 +26,7 @@ import org.roda.core.data.v2.jobs.JobPriority;
 import org.roda.core.index.IndexService;
 import org.roda.core.model.ModelService;
 import org.roda.core.plugins.Plugin;
+import org.roda.core.plugins.PluginException;
 import org.roda.core.plugins.PluginHelper;
 import org.roda.core.transaction.RODATransactionManager;
 import org.slf4j.Logger;
@@ -74,6 +75,8 @@ public class PekkoWorkerActor extends PekkoBaseActor {
     try {
       if (writeIsAllowed && RODATransactionManager != null && RODATransactionManager.isInitialized()) {
         RODATransactionManager.runPluginInTransaction(plugin, objectsToBeProcessed);
+      } else if (Boolean.TRUE.equals(PluginHelper.getJob(plugin, model).getRestricted())) {
+        throw new PluginException("A job created by a restricted user can only run inside a transaction");
       } else {
         plugin.execute(index, model, objectsToBeProcessed);
       }

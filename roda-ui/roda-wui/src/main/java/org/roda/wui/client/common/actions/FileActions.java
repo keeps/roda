@@ -593,6 +593,11 @@ public class FileActions extends AbstractActionable<IndexedFile> {
   }
 
   // MANAGEMENT
+  @Override
+  protected boolean startsPreservationActions(Action<IndexedFile> action) {
+    return FileAction.NEW_PROCESS.equals(action);
+  }
+
   public enum FileAction implements Action<IndexedFile> {
     DOWNLOAD(), RENAME(RodaConstants.PERMISSION_METHOD_RENAME_FOLDER), MOVE(RodaConstants.PERMISSION_METHOD_MOVE_FILES),
     REMOVE(RodaConstants.PERMISSION_METHOD_DELETE_FILE), UPLOAD_FILES(RodaConstants.PERMISSION_METHOD_CREATE_FILE),

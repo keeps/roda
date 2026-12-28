@@ -46,6 +46,16 @@ public class PermissionClientUtils {
     return hasPermissions(Arrays.asList(methods), permissions);
   }
 
+  public static boolean canCreateJob(Permissions permissions) {
+    String createJob = RodaConstants.PERMISSION_METHOD_CREATE_JOB;
+    if (hasPermissions(permissions, createJob)) {
+      return true;
+    }
+    String rolesPrefix = "core.roles.";
+    return ConfigurationManager.getKeysStartingWith(rolesPrefix + createJob + "(").stream()
+      .anyMatch(key -> hasPermissions(permissions, key.substring(rolesPrefix.length())));
+  }
+
   public static boolean hasPermissions(List<String> methods, Permissions permissions) {
     Optional<User> authenticatedUser = UserLogin.getInstance().getCachedUser();
     boolean canAct = true;

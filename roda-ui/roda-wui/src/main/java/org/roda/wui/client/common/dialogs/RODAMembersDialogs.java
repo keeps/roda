@@ -36,6 +36,7 @@ import org.roda.wui.client.common.search.SearchWrapper;
 import org.roda.wui.client.management.members.PasswordPanel;
 import org.roda.wui.client.management.members.data.panels.PasswordDataPanel;
 import org.roda.wui.client.management.members.tabs.PermissionsPanel;
+import org.roda.wui.client.management.members.tabs.PreservationActionsSelector;
 import org.roda.wui.common.client.tools.StringUtils;
 
 import java.util.Date;
@@ -107,6 +108,50 @@ public class RODAMembersDialogs {
 
     cancelButton.addStyleName("btn btn-link");
     saveButton.addStyleName("pull-right btn btn-play");
+
+    dialogBox.center();
+    dialogBox.show();
+  }
+
+  public static void showAddPreservationActions(final String title, final String cancelButtonText,
+    final String confirmButtonText, final PreservationActionsSelector selector,
+    final AsyncCallback<List<String>> callback) {
+    final DialogBox dialogBox = new DialogBox(false, true);
+    dialogBox.setHTML(title);
+    dialogBox.addStyleName("edit-permissions-dialog add-preservation-actions-dialog");
+    dialogBox.addStyleName("wui-dialog-prompt");
+
+    final FlowPanel layout = new FlowPanel();
+    layout.addStyleName("wui-dialog-layout");
+
+    final FlowPanel content = new FlowPanel();
+    content.addStyleName("content");
+    content.add(selector);
+    layout.add(content);
+
+    final FlowPanel buttonPanel = new FlowPanel();
+    buttonPanel.addStyleName("dialog-button-panel");
+    final Button cancelButton = new Button(cancelButtonText);
+    final Button confirmButton = new Button(confirmButtonText);
+    cancelButton.addStyleName("btn btn-link");
+    confirmButton.addStyleName("pull-right btn btn-play");
+    buttonPanel.add(cancelButton);
+    buttonPanel.add(confirmButton);
+    layout.add(buttonPanel);
+
+    dialogBox.setWidget(layout);
+    dialogBox.setGlassEnabled(true);
+    dialogBox.setAnimationEnabled(false);
+
+    cancelButton.addClickHandler(event -> {
+      dialogBox.hide();
+      callback.onFailure(null);
+    });
+
+    confirmButton.addClickHandler(event -> {
+      dialogBox.hide();
+      callback.onSuccess(selector.getSelectedAliases());
+    });
 
     dialogBox.center();
     dialogBox.show();
